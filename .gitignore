@@ -33,6 +33,9 @@
 # ============================================================================
 deps/
 _deps/
+cached_deps/
+analysis_deps/
+_read_assets/
 .venv/
 venv/
 env/

@@ -58,7 +58,7 @@ jobs:
       - name: Install as an agent would
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e .
+          python -m pip install -e ".[dev]"
 
       - name: Environment self-check
         run: navalart doctor
