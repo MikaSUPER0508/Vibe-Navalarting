@@ -7,6 +7,7 @@
 
 NavalArt 的 `.na` 存档是 XML（`root/ship/part`，靠 `position`/`rotation`/`scale` 变换到世界坐标）。
 本仓库把建模经验、硬性验收规则和 Python 工具集中版本化，二进制成品不入库。
+**以造船为主，其他功能为辅**：主线是 读底稿 → 选件构造 → 离线验收 → 渲染复核 → 安全发布。
 
 ## 30 秒接入
 
@@ -47,6 +48,7 @@ pytest              # 离线用例，应全绿
 
 ## 资料索引
 
+- [docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md) — **造船主线（先读）**
 - [AGENTS.md](AGENTS.md) — Agent 工作契约与仓库地图
 - [docs/na-format.md](docs/na-format.md) — `.na` 存档格式契约
 - [docs/game-core.md](docs/game-core.md) — 游戏核心文件与离线渲染/模拟边界
@@ -59,6 +61,7 @@ pytest              # 离线用例，应全绿
 - [NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md](NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md) — 技能说明
 - [samples/minimal.na](samples/minimal.na) — 0 号单件样例
 - [samples/seam701.na](samples/seam701.na) — 两个 701 件共享截面样例
+- [examples/build_demo_ship.py](examples/build_demo_ship.py) — 最小可运行造船示例
 
 ## 不做什么
 

@@ -14,8 +14,9 @@
 | `navalart/` | **工具封装** | 稳定 Python API + `navalart` 命令行（parts/game/render/sim 等 8 个文件） |
 | `tests/` | 接入层测试 | 与上游 19 个用例合计 84 个离线用例 |
 | `tools/` | 维护脚本 | `sync_kit_docs.py`：权威文档 → 技能包快照 |
-| `docs/` | 面向 Agent 的契约 | `na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、本文件 |
+| `docs/` | 面向 Agent 的契约 | `shipbuilding-workflow.md`（**造船主线，先读**）、`na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、本文件 |
 | `samples/` | 可试验样例 | `minimal.na`（0 号）、`seam701.na`（701 双件） |
+| `examples/` | 可运行示例 | `build_demo_ship.py`：2×701 + 1×0 号烟囱的最小造船闭环 |
 | `.github/workflows/ci.yml` | CI | 8 个任务，含 3.12–3.14 × Win/Linux |
 | `NavalArt_Agent_Kit/` | 技能包 | `SKILL.md` + `references/` + `scripts/`；根目录文档的**快照**也在这里 |
 | `Navalart_Building_Handbook.md`、`Navalart_Project_Notes.md`、`Navalart_Livery_Study.md`、`Navalart_Stock_Construction_Parts.csv` | **根目录权威资料** | 改内容改这里，再跑 `python tools/sync_kit_docs.py --write` |

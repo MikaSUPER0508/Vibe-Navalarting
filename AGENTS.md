@@ -3,6 +3,10 @@
 本仓库是给 **其他 Agent（GPT / Codex / Claude 等）直接接手**的代码库环境：
 纯文本入库、二进制不入库、离线可自验证。新接手的 Agent 请按下面顺序读。
 
+**以造船为主，其他功能为辅。** 开工前先读
+[docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md)（造船主线五步），
+再读本文件。
+
 ---
 
 ## 1. 开工前三步
@@ -77,7 +81,9 @@ navalart.game.info()                            # 游戏安装与核心文件（
 | `docs/na-format.md` | `.na` 存档格式契约（元素/属性/编码/验收） | 解析或生成存档前 |
 | `docs/game-core.md` | 游戏核心文件、版本核对、离线渲染/模拟边界 | 需要游戏数据时 |
 | `docs/repo-index.md` | 活跃区 vs 历史归档（`work/`、`outputs/`、`OUTPUT/` 不要通读） | 第一次进仓库时 |
+| `docs/shipbuilding-workflow.md` | **造船主线**：读底稿→选件构造→验收→渲染→发布 | 开工第一步 |
 | `samples/minimal.na`、`samples/seam701.na` | 0 号单件、701 双件共享截面样例 | 做试验时 |
+| `examples/build_demo_ship.py` | 最小可运行造船示例（2×701 + 1×0 号） | 想快速看懂构造代码时 |
 | `tests/` | Agent 接入层契约测试 | 改代码后 |
 | `tools/sync_kit_docs.py` | 根目录文档 → 技能包快照的同步与漂移检查 | 改过上述文档后 |
 | `work/<case>/` | 逐版本施工记录：脚本 + 输入副本 + STATE.md | 复现历史返工 |

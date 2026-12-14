@@ -2,9 +2,12 @@
 
 本仓库面向所有 Agent，不区分模型。请按以下顺序阅读：
 
-1. **[AGENTS.md](AGENTS.md)** —— 工作契约：开工三步、命令表、仓库地图、验证契约、硬性约定
-2. **[docs/na-format.md](docs/na-format.md)** —— `.na` 存档格式契约（元素/属性、0/701/1669 差异、编码）
-3. **[docs/game-core.md](docs/game-core.md)** —— 游戏核心文件位置、版本核对、离线渲染/模拟边界
+本仓库**以造船为主，其他功能为辅**。请按以下顺序阅读：
+
+1. **[docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md)** —— 造船主线五步：读底稿→选件构造→验收→渲染→发布
+2. **[AGENTS.md](AGENTS.md)** —— 工作契约：开工三步、命令表、仓库地图、验证契约、硬性约定
+3. **[docs/na-format.md](docs/na-format.md)** —— `.na` 存档格式契约（元素/属性、0/701/1669 差异、编码）
+4. **[docs/game-core.md](docs/game-core.md)** —— 游戏核心文件位置、版本核对、离线渲染/模拟边界
 
 开工命令：
 

@@ -1,0 +1,90 @@
+# 造船主线：从参考到交付
+
+**本仓库以造船为主，其他功能为辅。** 造船 = 按参考（OBJ / 现有存档）制作或返工
+NavalArt 原生船体、上层结构与组合件；工具（构件查询、游戏定位、伤害公式复算）
+都服务于这条主线。
+
+主线五步：**读底稿 → 选件与构造 → 离线验收 → 渲染复核 → 安全发布**。
+
+## 0. 分工：主 vs 辅
+
+| 角色 | 入口 |
+|---|---|
+| **主** · 构造 | `NavalArt_Agent_Kit/.../scripts/native_geometry.py`（`make_round_hull`、`make_vertex_hull`） |
+| **主** · 审计与比对 | `navalart audit`、`navalart compare`、`navalart summary` |
+| **主** · 渲染复核 | `navalart render`（Blender，人类监督操作时的刚需） |
+| **主** · 发布 | `navalart publish`（要求开工时记录的原始 SHA-256） |
+| 辅 · 查原版件 | `navalart parts` / `navalart part ID` |
+| 辅 · 游戏核心与版本 | `navalart game info` |
+| 辅 · 伤害/装甲复算 | `navalart sim ap`、`navalart sim torpedo` |
+
+## 1. 读底稿
+
+```powershell
+navalart doctor                              # 环境自检
+navalart summary 底稿.na                      # 件数、类型分布、编组、警告
+# 记录 sha256 与件数——发布时 publish 会用它防止覆盖用户改动
+```
+
+同时读 `AGENTS.md` 的工程铁律与 `Navalart_Building_Handbook.md` 的开工顺序：
+先定几何依据与当前底稿，再把模型对齐到存档（轴向、艏艉、纵向基准、中心面、
+水线、甲板标高），再分任务、分件数。
+
+## 2. 选件与构造
+
+| 构件 | 适用 | 要点 |
+|---|---|---|
+| 0 号 | 直圆杆、椭圆梁、锥台、规则梯形板 | 规则形体优先；构造后回读网格 |
+| 701 | 不规则八顶点实体、斜外板、扭曲过渡 | **ABCD 面必须朝前**；吸附容差 `0.001 m` |
+| 1669 | 连续变截面的封闭体（主船体、整流罩） | 关键处加截面（本仓库暂无样例与构造器） |
+
+构造代码模板见 `examples/build_demo_ship.py`：两段 701 共享截面 + 一个 0 号烟囱。
+
+```powershell
+python examples/build_demo_ship.py demo.na
+```
+
+硬性规则（不可协商）：
+
+- 701 逐件回读确认 ABCD 朝前、平均前向坐标大于对侧 I–IV。
+- 701 顶点吸附容差 `0.001 m`。
+- 纯涂装薄片 `ignorePhysics="true"`；承重件沿用自身物理。
+- 缆线用原版 251 号件，锚链用原版链节件。
+
+## 3. 离线验收
+
+```powershell
+navalart audit demo.na                        # 结构审计
+navalart compare 底稿.na demo.na --max-parts N --max-added N
+navalart render demo.na --out previews        # Blender 渲染（人类监督时刚需）
+```
+
+验收以**最终文件回读**为准，不以建模时的中间结果为准。离线结论只说明结构、
+几何与公式复算成立，不等同游戏内加载通过。
+
+## 4. 安全发布
+
+```powershell
+navalart publish --candidate demo.na --target <现场存档> `
+  --expected-sha256 <开工时记录的哈希> --backup-dir backups/<新目录>
+```
+
+目标在施工期间被改动时 `publish` 会直接拒绝；**不要刷新哈希绕过**。
+
+## 5. 交付说明
+
+报告里 `game_runtime_test` 恒为 `false`。交付时分开写：
+
+- 已完成的离线项：结构审计、比对、701 朝向与吸附、渲染复核、公式复算；
+- 未做 / 待实测：游戏内加载、碰撞、浮力、水线、材质观感、运行时行为。
+
+## 常见返工入口
+
+| 项目 | 位置 |
+|---|---|
+| 施里芬当前迭代 | `schlieffen_v53/` |
+| 历史案例（只查不通读） | `work/<case>/STATE.md` |
+| 参考存档与交付 | `outputs/`、`OUTPUT/`（成品本地留存，不入库） |
+| 格式契约 | `docs/na-format.md` |
+| 游戏文件与离线边界 | `docs/game-core.md` |
+| 目录主次 | `docs/repo-index.md` |

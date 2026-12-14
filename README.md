@@ -20,6 +20,21 @@ NavalArt 的 `.na` 存档本质是 XML：`root/ship/part` 下的每个零件通�
 
 进仓内容以「怎么造、怎么验」为主，成品存档本身不在此默认跟踪（见下方《仓库边界》）。
 
+## 造船主线（本仓库的主用途）
+
+**以造船为主，其他功能为辅。** 造船 = 按参考（OBJ / 现有存档）制作或返工 NavalArt
+原生船体、上层结构与组合件。主线五步：**读底稿 → 选件与构造 → 离线验收 → 渲染复核 → 安全发布**，
+详见 **[docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md)**。
+
+```powershell
+python examples/build_demo_ship.py demo.na    # 最小造船示例：2×701 + 1×0 号烟囱
+navalart audit demo.na                        # 结构审计
+navalart render demo.na --out previews        # Blender 渲染（人类监督时刚需）
+```
+
+构件查询（`navalart parts`）、游戏核心定位（`navalart game info`）、伤害公式复算
+（`navalart sim`）都是辅助功能，服务于造船与验收。
+
 ## 给其他 Agent 的接入方式
 
 本仓库刻意做成「纯文本 + 可自验证」的环境，其他 Agent 克隆后不需要游戏、不需要真实存档即可开工：
@@ -58,8 +73,10 @@ navalart sample --out scratch.na           # 取一份样例试验
 ├── navalart/                      # 工具封装：稳定 API + navalart 命令行
 ├── docs/                          # na-format.md（格式契约）、game-core.md（游戏文件边界）
 │                                  # repo-index.md（活跃区 vs 历史归档）
+│                                  # shipbuilding-workflow.md（造船主线，先读）
 ├── tools/sync_kit_docs.py         # 根目录文档 → 技能包快照同步与漂移检查
 ├── samples/                       # minimal.na（0 号）、seam701.na（701 双件）样例
+├── examples/build_demo_ship.py    # 最小造船示例（可运行）
 ├── tests/                         # Agent 接入层契约测试
 ├── Navalart_Building_Handbook.md  # 建模手册：船体 / 甲板 / 舰桥 / 围板 / 轴舵 / 减件 / 验收
 ├── Navalart_Project_Notes.md      # 项目经验：装甲、炮弹、鱼雷、物理精简、参考船实例
