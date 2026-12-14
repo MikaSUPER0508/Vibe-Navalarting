@@ -25,19 +25,28 @@ pytest                      # 28 个离线用例，应当全绿
 | `navalart audit FILE` | 审计单个 `.na`：件数、编组一致性、未知模组件保留情况 |
 | `navalart compare BASE CAND` | 底稿与候选逐字段比对，`--max-parts/--max-added` 可设件数上限 |
 | `navalart publish --candidate … --target … --expected-sha256 … --backup-dir …` | 备份 + 原子替换现场存档；**必须先记录原始哈希** |
-| `navalart sample --out X.na` | 复制自带样例存档做试验 |
+| `navalart summary FILE` | 陌生存档快速定向：件数、类型分布、编组、警告（失败也返回 JSON） |
+| `navalart parts --search 船体` | 查原版构件索引（667 条：664 原版件 + 3 隐藏兼容件） |
+| `navalart part 1669` | 取单个构件详情；不存在时退出码 3 |
+| `navalart game info [--hash]` | 定位本机游戏、读 buildid 与核心文件（未装游戏不报错） |
+| `navalart sample --out X.na [--preset minimal\|seam701]` | 复制自带样例存档做试验 |
 | `navalart doctor` | 环境自检 |
 | `navalart skill` | 打印技能说明（`SKILL.md`）位置 |
 | `python -m navalart …` | 与上面完全等价，未装控制台脚本时用这个 |
+
+退出码约定：`0` 通过 / `1` 审计或比对失败 / `2` 用法错误 / `3` 查询对象不存在。
 
 Python 调用面（不需要拼 `sys.path`）：
 
 ```python
 import navalart
 navalart.inspect("samples/minimal.na")          # -> dict
+navalart.summary("samples/seam701.na")          # 失败也返回 dict，不抛异常
 navalart.compare("base.na", "cand.na")          # -> dict
+navalart.parts.get(1669)                        # 构件元数据
 navalart.kit.scripts_dir()                      # 上游脚本目录
 navalart.geometry()                             # native_geometry 模块
+navalart.game.info()                            # 游戏安装与核心文件（可选）
 ```
 
 **判据只有 JSON 里的 `passed`。** 所有报告都带 `game_runtime_test: false`——
@@ -55,10 +64,23 @@ navalart.geometry()                             # native_geometry 模块
 | `Navalart_Stock_Construction_Parts.csv` | 664 个原版建造件索引（编号/中英文名/尺寸/碰撞盒） | 选零件时 |
 | `NavalArt_Agent_Kit/navalart-native-shipwright/` | 可移植技能包：`SKILL.md` + `references/` + `scripts/` | 需要分主题资料时 |
 | `navalart/` | 本仓库的工具封装（CLI + 稳定 API） | 调工具时 |
-| `samples/minimal.na` | 最小可用样例存档 | 做试验时 |
+| `docs/na-format.md` | `.na` 存档格式契约（元素/属性/编码/验收） | 解析或生成存档前 |
+| `docs/game-core.md` | 游戏核心文件、版本核对、离线渲染/模拟边界 | 需要游戏数据时 |
+| `samples/minimal.na`、`samples/seam701.na` | 0 号单件、701 双件共享截面样例 | 做试验时 |
 | `tests/` | Agent 接入层契约测试 | 改代码后 |
+| `tools/sync_kit_docs.py` | 根目录文档 → 技能包快照的同步与漂移检查 | 改过上述文档后 |
 | `work/<case>/` | 逐版本施工记录：脚本 + 输入副本 + STATE.md | 复现历史返工 |
 | `outputs/`、`OUTPUT/` | 阶段性交付（存档/预览图，**不进 git**） | 查历史成品 |
+
+**资料权威性**：根目录文档是唯一权威；`NavalArt_Agent_Kit/.../references/project/`
+下的同名文档是生成快照（会做链接扁平化），不要直接改那几份。改完根目录文档后跑：
+
+```powershell
+python tools/sync_kit_docs.py --write   # 重生成快照
+python tools/sync_kit_docs.py --check   # CI 会跑这个，必须为 0
+```
+
+该目录的 `AGENTS.md` 是指针文件，指向本文件。
 
 ## 4. 工程硬性约定（不可协商）
 
@@ -77,6 +99,15 @@ navalart.geometry()                             # native_geometry 模块
    若目标已被改动会直接拒绝，不允许刷新哈希绕过。
 4. **验收以最终文件回读为准**，不以建模过程中的中间结果为准。
 5. 未做的事要写明：游戏内加载、碰撞、浮力、水线等实测不在本仓库的离线验证范围内。
+
+## 5.1 常见问题
+
+- **`git` 报 dubious ownership**：E: 盘为 exFAT，不记录属主。执行
+  `git config --global --add safe.directory '<仓库路径>'` 即可。
+- **终端显示乱码**：文件本身是合法 UTF-8（2388 个已审计），多为 PowerShell 5.1 控制台
+  cp936 所致，改用 PowerShell 7 或 `chcp 65001`。
+- **找不到游戏**：`navalart game info` 返回 `passed:false` 属正常（CI 也未装游戏）；
+  用 `--install` 或 `NAVALART_INSTALL` 指定路径。
 
 ## 6. 提交约定
 

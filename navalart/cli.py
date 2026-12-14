@@ -5,8 +5,12 @@
     navalart audit   FILE                 # 审计单个 .na
     navalart compare BASE CANDIDATE       # 比对底稿与候选
     navalart publish --candidate ...      # 备份 + 原子替换现场存档
+    navalart parts [--search 文本]        # 查原版构件索引
+    navalart part 1669                    # 取单个构件详情
+    navalart summary FILE                 # 陌生存档快速定向
+    navalart game info                    # 定位游戏核心文件（可选）
     navalart doctor                       # 环境自检
-    navalart sample --out DIR/FILE.na     # 复制样例存档
+    navalart sample --out X.na [--preset minimal|seam701]
     navalart skill                        # 打印技能说明位置
     navalart version
 """
@@ -14,6 +18,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import navalart
 from navalart import _kit
@@ -28,13 +33,18 @@ USAGE = """navalart - NavalArt 存档离线工具
                    [--id-map MAP.json] [--preserve-groups] [--out REPORT.json]
   navalart publish --candidate FILE --target FILE --expected-sha256 HEX
                    --backup-dir DIR [--companion FILE ...] [--out REPORT.json]
+  navalart parts [--search TEXT] [--category CAT] [--limit N | --all]
+  navalart part ID
+  navalart summary FILE [--out REPORT.json]
+  navalart game info [--install PATH] [--hash]
   navalart doctor
-  navalart sample --out FILE.na
+  navalart sample --out FILE.na [--preset minimal|seam701]
   navalart skill
   navalart version
 
 约定:
   * 所有审计/比对结果以 JSON 输出，passed 字段是唯一判据。
+  * 退出码: 0 通过 / 1 审计失败 / 2 用法错误 / 3 查询对象不存在。
   * 游戏内验证未执行，报告中的 game_runtime_test 恒为 false。
   * 上游脚本目录可用 NAVALART_KIT_SCRIPTS 环境变量覆盖。
 """
@@ -59,11 +69,76 @@ def _sample(rest: list[str]) -> int:
 
     parser = argparse.ArgumentParser(prog="navalart sample")
     parser.add_argument("--out", required=True, help="样例存档的落盘路径")
+    parser.add_argument("--preset", default="minimal", choices=sorted(navalart.SAMPLE_PRESETS),
+                        help="minimal=单个 0 号；seam701=两个 701 件共享截面")
     args = parser.parse_args(rest)
-    target = navalart.copy_fixture(args.out)
-    print(json.dumps({"passed": True, "source": str(navalart.fixture_path()),
-                      "out": str(target)}, ensure_ascii=False, indent=2))
+    target = navalart.sample_preset(args.preset, args.out)
+    print(json.dumps({"passed": True, "preset": args.preset, "out": str(target)},
+                     ensure_ascii=False, indent=2))
     return 0
+
+
+def _parts(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart parts")
+    parser.add_argument("--search", help="匹配原版 ID / 中英文名 / 用途 / 资源路径")
+    parser.add_argument("--category", help="分类子串，例如 Hull、隐藏")
+    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--all", action="store_true", help="不限制返回条数")
+    args = parser.parse_args(rest)
+    result = navalart.parts.search(args.search, args.category, None if args.all else args.limit)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _part(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart part")
+    parser.add_argument("id", type=int)
+    args = parser.parse_args(rest)
+    record = navalart.parts.get(args.id)
+    if record is None:
+        print(json.dumps({"passed": False, "error": f"未找到构件 {args.id}"},
+                         ensure_ascii=False, indent=2))
+        return 3
+    print(json.dumps({"passed": True, "item": record}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _summary(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart summary")
+    parser.add_argument("file")
+    parser.add_argument("--out")
+    args = parser.parse_args(rest)
+    try:
+        report = navalart.summary(args.file)
+    except Exception as exc:  # noqa: BLE001 - 与上游 CLI 一致：失败也要输出可判定 JSON
+        report = {"passed": False, "errors": [f"{type(exc).__name__}: {exc}"],
+                  "game_runtime_test": False}
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0 if report.get("passed") else 1
+
+
+def _game(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart game")
+    sub = parser.add_subparsers(dest="action", required=True)
+    info = sub.add_parser("info", help="定位安装并列出核心文件")
+    info.add_argument("--install", help="显式指定安装目录")
+    info.add_argument("--hash", action="store_true", help="计算核心文件 SHA-256（较慢）")
+    args = parser.parse_args(rest)
+
+    report = navalart.game.info(args.install, hashes=args.hash)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report.get("passed") else 1
 
 
 def _skill() -> int:
@@ -89,6 +164,14 @@ def main(argv=None) -> int:
         return _doctor()
     if command == "sample":
         return _sample(rest)
+    if command == "parts":
+        return _parts(rest)
+    if command == "part":
+        return _part(rest)
+    if command == "summary":
+        return _summary(rest)
+    if command == "game":
+        return _game(rest)
     if command == "skill":
         return _skill()
     if command == "audit":

@@ -1,0 +1,20 @@
+# GEMINI.md · Gemini / Antigravity 入口
+
+本仓库面向所有 Agent，不区分模型。请按以下顺序阅读：
+
+1. **[AGENTS.md](AGENTS.md)** —— 工作契约：开工三步、命令表、仓库地图、验证契约、硬性约定
+2. **[docs/na-format.md](docs/na-format.md)** —— `.na` 存档格式契约（元素/属性、0/701/1669 差异、编码）
+3. **[docs/game-core.md](docs/game-core.md)** —— 游戏核心文件位置、版本核对、离线渲染/模拟边界
+
+开工命令：
+
+```bash
+python -m venv .venv && . .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+navalart doctor     # 全 ok 再动手
+pytest              # 全绿
+```
+
+判据：所有输出是 JSON，**只有 `passed` 是判据**；报告恒带 `game_runtime_test: false`。
+
+样例存档：`samples/minimal.na`（0 号单件）、`samples/seam701.na`（两个 701 件共享截面）。

@@ -12,9 +12,9 @@ NavalArt 的 `.na` 存档是 XML（`root/ship/part`，靠 `position`/`rotation`/
 
 ```bash
 python -m venv .venv && . .venv/bin/activate    # Windows: .\.venv\Scripts\Activate.ps1
-pip install -e .
+pip install -e ".[dev]"
 navalart doctor     # 全 ok 再开工
-pytest              # 28 个离线用例
+pytest              # 离线用例，应全绿
 ```
 
 ## 命令
@@ -22,7 +22,12 @@ pytest              # 28 个离线用例
 - `navalart audit FILE` — 审计 `.na`：件数、编组、未知模组件
 - `navalart compare BASE CAND` — 底稿/候选比对（件数上限、允许改动件）
 - `navalart publish --candidate … --target … --expected-sha256 … --backup-dir …` — 备份+原子替换
-- `navalart doctor` / `navalart sample --out X.na` / `navalart skill`
+- `navalart summary FILE` — 陌生存档快速定向
+- `navalart parts --search 船体` / `navalart part 1669` — 查 667 条原版构件索引
+- `navalart game info` — 定位本机游戏（未装游戏不报错）
+- `navalart sample --out X.na [--preset minimal|seam701]` / `navalart skill` / `navalart doctor`
+
+退出码：0 通过 / 1 审计失败 / 2 用法错误 / 3 查询对象不存在。
 
 ## 判据
 
@@ -41,13 +46,16 @@ pytest              # 28 个离线用例
 ## 资料索引
 
 - [AGENTS.md](AGENTS.md) — Agent 工作契约与仓库地图
+- [docs/na-format.md](docs/na-format.md) — `.na` 存档格式契约
+- [docs/game-core.md](docs/game-core.md) — 游戏核心文件与离线渲染/模拟边界
 - [README.md](README.md) — 项目总览与仓库边界
 - [Navalart_Building_Handbook.md](Navalart_Building_Handbook.md) — 建模手册
 - [Navalart_Project_Notes.md](Navalart_Project_Notes.md) — 经验库（装甲/炮弹/鱼雷/物理）
 - [Navalart_Livery_Study.md](Navalart_Livery_Study.md) — 涂装
 - [Navalart_Stock_Construction_Parts.csv](Navalart_Stock_Construction_Parts.csv) — 原版件索引
 - [NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md](NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md) — 技能说明
-- [samples/minimal.na](samples/minimal.na) — 最小样例存档
+- [samples/minimal.na](samples/minimal.na) — 0 号单件样例
+- [samples/seam701.na](samples/seam701.na) — 两个 701 件共享截面样例
 
 ## 不做什么
 

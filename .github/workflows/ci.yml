@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.12", "3.13", "3.14"]
 
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +65,18 @@ jobs:
 
       - name: Audit the bundled sample
         run: navalart audit samples/minimal.na
+
+      - name: Query the parts catalogue
+        run: navalart parts --search 1669 --limit 1
+
+      - name: Summarise the 701 sample
+        run: navalart summary samples/seam701.na
+
+      - name: Game section degrades without an install
+        run: python -c "import navalart; report = navalart.game.info(); print(report['passed']); assert report['passed'] is False"
+
+      - name: Kit doc snapshots are in sync
+        run: python tools/sync_kit_docs.py --check
 
       - name: Module invocation works too
         run: python -m navalart version

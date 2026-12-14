@@ -1,5 +1,7 @@
 # Vibe-Navalarting
 
+![CI](https://github.com/MikaSUPER0508/Vibe-Navalarting/actions/workflows/ci.yml/badge.svg)
+
 NavalArt 原生船体、上层结构与组合件的**制作方法库 + 离线验证工具链**。
 
 本仓库把长期积累的建模经验、验收规则和 Python 分析脚本集中版本化，让每一次返工都有据可查、可以复现。
@@ -25,9 +27,9 @@ NavalArt 的 `.na` 存档本质是 XML：`root/ship/part` 下的每个零件通�
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e .
+pip install -e ".[dev]"
 navalart doctor      # 环境自检，全 ok 才继续
-pytest               # 28 个离线用例
+pytest               # 离线用例全绿
 ```
 
 接入顺序与判据写在 **[AGENTS.md](AGENTS.md)**（工作契约、仓库地图、验证契约），
@@ -36,6 +38,9 @@ pytest               # 28 个离线用例
 ```powershell
 navalart audit samples/minimal.na          # 审计
 navalart compare base.na cand.na           # 比对
+navalart summary samples/seam701.na        # 陌生存档定向
+navalart parts --search 船体               # 查原版构件索引
+navalart game info                         # 定位本机游戏（可选）
 navalart sample --out scratch.na           # 取一份样例试验
 ```
 
@@ -46,9 +51,12 @@ navalart sample --out scratch.na           # 取一份样例试验
 ```
 .
 ├── AGENTS.md                      # 项目硬性约定（701 朝向、吸附容差、涂装物理、缆线件）
+├── GEMINI.md                      # Gemini / Antigravity 入口（指针）
 ├── llms.txt                       # 面向 LLM/Agent 的仓库索引
 ├── navalart/                      # 工具封装：稳定 API + navalart 命令行
-├── samples/minimal.na             # 最小样例存档（供离线试验）
+├── docs/                          # na-format.md（格式契约）、game-core.md（游戏文件边界）
+├── tools/sync_kit_docs.py         # 根目录文档 → 技能包快照同步与漂移检查
+├── samples/                       # minimal.na（0 号）、seam701.na（701 双件）样例
 ├── tests/                         # Agent 接入层契约测试
 ├── Navalart_Building_Handbook.md  # 建模手册：船体 / 甲板 / 舰桥 / 围板 / 轴舵 / 减件 / 验收
 ├── Navalart_Project_Notes.md      # 项目经验：装甲、炮弹、鱼雷、物理精简、参考船实例
@@ -72,9 +80,9 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
 # 2. 安装依赖与 navalart 命令
-pip install -e .
+pip install -e ".[dev]"
 
-# 3. 自检 + 跑测试（28 个离线用例，不碰真实存档）
+# 3. 自检 + 跑测试（离线用例，不碰真实存档）
 navalart doctor
 pytest
 ```
@@ -116,4 +124,5 @@ pytest
 
 ## 许可
 
-本项目包含来自 NavalArt 游戏的拆包资源与研究笔记，**仅用于个人研究与建模参考**，不构成对游戏素材的再授权。
+本项目包含来自 NavalArt 游戏的研究笔记与衍生数据，**仅用于个人研究与建模参考**，
+不构成对游戏素材的再授权；游戏本体资源不得再分发。详见 [LICENSE](LICENSE)。

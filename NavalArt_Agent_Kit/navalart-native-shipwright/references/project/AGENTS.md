@@ -1,8 +1,7 @@
-# NavalArt 船体制作
+# 项目约定（指针）
 
-- 本项目今后交付的 701 号顶点编辑船体全都要求 ABCD 面朝前。船上零件以存档舰艏方向为前，独立组合件以导出时约定的前向为前。适用于生成、返工、镜像、阵列和组装后的结果。
-- 从最终 `.na` 或 `.napart` 回读 701 顶点并应用实际变换，逐件确认 ABCD 面朝前，且其平均前向坐标大于对侧 I–IV 面。项目常用舰艏方向为 `+Z`，使用前以当前存档坐标为准。
-- 所有 701 号件的吸附容差统一为 `0.001` 米（1 毫米）。用实际世界坐标计算对应顶点的三维距离，距离超过阈值时按接缝另行修整。
-- 专用于涂装的附加方块和薄片统一关闭物理计算，最终存档逐件回读确认 `ignorePhysics="true"`。直接改色的承重外板、甲板和上层结构沿用自身物理属性。优先复用原件和共用色界，尽量减少涂装净增件数。
-- 后续新建或返工的缆线统一用原版 251 号缆绳件。按实际世界坐标设置两端与直径，并从成品回读端点。锚链仍使用原版链节件。
-- 建模、减件与验收案例见 [Navalart_Building_Handbook.md](Navalart_Building_Handbook.md)，其他项目约定见 [Navalart_Project_Notes.md](Navalart_Project_Notes.md)。
+本目录 `references/project/` 是导出快照。**权威版本在仓库根目录**：[AGENTS.md](../../../../AGENTS.md)。
+
+其余同名文档（`Navalart_Project_Notes.md`、`Navalart_Building_Handbook.md`、
+`Navalart_Livery_Study.md`、`Navalart_Stock_Construction_Parts.csv`）由
+`tools/sync_kit_docs.py` 从根目录按「链接扁平化」规则自动生成，CI 会检查是否漂移。

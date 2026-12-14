@@ -18,19 +18,23 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import _kit
+from . import _kit, game, parts
 
 __version__ = "0.1.0"
 __all__ = [
     "__version__",
     "kit",
+    "parts",
+    "game",
     "inspect",
+    "summary",
     "compare",
     "publish",
     "geometry",
     "doctor",
     "fixture_path",
     "copy_fixture",
+    "sample_preset",
 ]
 
 #: 上游脚本定位器（``.ensure()`` / ``.scripts_dir()`` / ``.module(name)``）
@@ -38,10 +42,41 @@ kit = _kit
 
 SAMPLE_RELATIVE = Path("samples") / "minimal.na"
 
+#: ``navalart sample --preset`` 支持的内置样例
+SAMPLE_PRESETS = {
+    "minimal": "minimal.na",   # 单个 0 号可调船体
+    "seam701": "seam701.na",   # 两个 701 件共享截面，ABCD 朝前、接缝 ≤ 1mm
+}
+
 
 def inspect(path) -> dict:
     """审计单个 ``.na``：件数、编组一致性、未知模组件是否被保留。"""
     return _kit.module("audit_na").inspect_na(path)
+
+
+def summary(path) -> dict:
+    """把审计报告投影成「接手陌生存档」所需的精简摘要。
+
+    只保留定向用的字段，不改变任何判定语义——``passed`` 与 ``audit`` 完全一致。
+    与 ``inspect`` 的区别：本函数是**总函数**，路径不存在或 XML 非法时也返回
+    ``passed: false`` 的报告，而不是抛异常，便于 Agent 无分支处理。
+    """
+    try:
+        report = inspect(path)
+    except Exception as exc:  # noqa: BLE001 - 定向接口不该让调用方面对异常分支
+        return {
+            "passed": False,
+            "file": str(path),
+            "errors": [f"{type(exc).__name__}: {exc}"],
+            "game_runtime_test": False,
+        }
+    keep = (
+        "passed", "file", "sha256", "parts", "unique_instance_ids", "type_counts",
+        "groups", "ungrouped_parts", "warnings", "errors",
+    )
+    projected = {key: report.get(key) for key in keep}
+    projected["game_runtime_test"] = False
+    return projected
 
 
 def compare(base, candidate, **kwargs) -> dict:
@@ -78,6 +113,35 @@ def copy_fixture(out) -> Path:
     return target.resolve()
 
 
+def _sample_file(preset: str) -> Path:
+    name = SAMPLE_PRESETS.get(preset)
+    if name is None:
+        raise ValueError(f"未知样例 preset: {preset}（可选: {', '.join(SAMPLE_PRESETS)}）")
+    for base in Path(__file__).resolve().parents:
+        candidate = base / "samples" / name
+        if candidate.is_file():
+            return candidate.resolve()
+    raise FileNotFoundError(f"找不到样例 samples/{name}")
+
+
+def sample_preset(preset: str = "minimal", out="sample.na") -> Path:
+    """按 preset 复制内置样例；``seam701`` 缺失时就地生成。
+
+    ``seam701`` 依赖上游 ``demo_701`` 构造器，生成结果与仓库内文件逐字节一致，
+    因此这里的回退路径不会引入不可复现的差异。
+    """
+    target = Path(out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        source = _sample_file(preset)
+        shutil.copyfile(source, target)
+    except FileNotFoundError:
+        if preset != "seam701":
+            raise
+        _kit.module("demo_701").build_and_check(target)
+    return target.resolve()
+
+
 def doctor() -> dict:
     """环境自检：给 Agent 一个可以放心开工的判据。"""
     checks: list[dict] = []
@@ -111,6 +175,20 @@ def doctor() -> dict:
     check("import publish_na", lambda: _kit.module("publish_na").__name__)
     check("import native_geometry", lambda: _kit.module("native_geometry").__name__)
     check("import numpy", numpy_version)
+
+    def parts_catalog():
+        records = parts.load_parts()
+        if not records:
+            raise RuntimeError("构件索引为空")
+        return f"{len(records)} parts from {parts.catalog_path().name}"
+
+    check("load parts catalog", parts_catalog)
+
+    def game_install():
+        root = game.find_install()
+        return str(root) if root else "未安装（可选，不影响离线验证）"
+
+    check("game install (optional)", game_install)
     check("audit bundled fixture", sample_audit)
 
     return {
