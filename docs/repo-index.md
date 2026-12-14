@@ -1,0 +1,57 @@
+# 仓库目录索引：活跃区 vs 历史归档
+
+根目录下有 200 多个施工子目录，新接手的 Agent 容易分不清主次。本索引把
+「日常开发要动的地方」和「历史归档只查不用通读的地方」分开。
+
+> 规模数字随施工推进变化，仅作量级参考。以 `git ls-files` 为准。
+
+## 活跃区（改代码 / 加工具看这里）
+
+| 位置 | 角色 | 说明 |
+|---|---|---|
+| `AGENTS.md`、`GEMINI.md`、`llms.txt` | Agent 入口 | 工作契约、判据、仓库索引 |
+| `README.md`、`LICENSE` | 项目总览与许可 | 第一次接手读 |
+| `navalart/` | **工具封装** | 稳定 Python API + `navalart` 命令行（6 个模块） |
+| `tests/` | 接入层测试 | 与上游 19 个用例合计 66 个离线用例 |
+| `tools/` | 维护脚本 | `sync_kit_docs.py`：权威文档 → 技能包快照 |
+| `docs/` | 面向 Agent 的契约 | `na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、本文件 |
+| `samples/` | 可试验样例 | `minimal.na`（0 号）、`seam701.na`（701 双件） |
+| `.github/workflows/ci.yml` | CI | 8 个任务，含 3.12–3.14 × Win/Linux |
+| `NavalArt_Agent_Kit/` | 技能包 | `SKILL.md` + `references/` + `scripts/`；根目录文档的**快照**也在这里 |
+| `Navalart_Building_Handbook.md`、`Navalart_Project_Notes.md`、`Navalart_Livery_Study.md`、`Navalart_Stock_Construction_Parts.csv` | **根目录权威资料** | 改内容改这里，再跑 `python tools/sync_kit_docs.py --write` |
+
+## 工作区（当前迭代）
+
+| 位置 | 说明 |
+|---|---|
+| `schlieffen_v53/` | 当前迭代工作目录：构建脚本、审计脚本、候选 `.na`（存档本地留存，不入库） |
+| 根目录的 4 篇项目指导 | `希尔德布兰德_…评估.md`、`施里芬 NavalArt 构造指导.md`、`施里芬_V33_工程指令书.md`、`继续工作.md` |
+
+## 历史归档（只查，不通读）
+
+| 位置 | 规模 | 内容 |
+|---|---|---|
+| `work/` | 约 200 个 case 子目录、1,700+ 已跟踪脚本 | 逐版本施工记录：构造脚本、`STATE.md`、检查报告 |
+| `outputs/` | 约 100 个子目录、450+ 已跟踪脚本/说明 | 阶段性交付目录（存档/预览图本地留存） |
+| `OUTPUT/` | 约 25 个子目录、140+ 已跟踪脚本/说明 | 另一批交付归档 |
+
+这三处的大量文件是一次性分析脚本，**不要全量通读**。需要查历史案例时按舰名/版本号
+检索，例如：
+
+```powershell
+git ls-files work/ | Select-String "schlieffen_v42"
+git grep -l "701" -- work/petro_v14_full_audit_20261121
+```
+
+## 不进 git 的内容
+
+`.na` / `.png` / `.zip` / `.npz` / `deps/` / `.venv/` / `__pycache__/` 等一律不入库
+（白名单策略见 `.gitignore`）。成品 `.na` 由作者挑选后走 GitHub Releases 或 Git LFS。
+
+## 冷启动阅读顺序
+
+1. `AGENTS.md` —— 契约与铁律
+2. `docs/na-format.md` —— 存档格式
+3. `docs/game-core.md` —— 游戏核心文件与离线边界
+4. `samples/*.na` + `navalart/` —— 动手试验
+5. 需要具体型号经验时再进 `work/`、`Navalart_Project_Notes.md`

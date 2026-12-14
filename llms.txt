@@ -48,6 +48,7 @@ pytest              # 离线用例，应全绿
 - [AGENTS.md](AGENTS.md) — Agent 工作契约与仓库地图
 - [docs/na-format.md](docs/na-format.md) — `.na` 存档格式契约
 - [docs/game-core.md](docs/game-core.md) — 游戏核心文件与离线渲染/模拟边界
+- [docs/repo-index.md](docs/repo-index.md) — 活跃区 vs 历史归档（work/、outputs/ 不必通读）
 - [README.md](README.md) — 项目总览与仓库边界
 - [Navalart_Building_Handbook.md](Navalart_Building_Handbook.md) — 建模手册
 - [Navalart_Project_Notes.md](Navalart_Project_Notes.md) — 经验库（装甲/炮弹/鱼雷/物理）

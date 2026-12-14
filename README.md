@@ -33,7 +33,8 @@ pytest               # 离线用例全绿
 ```
 
 接入顺序与判据写在 **[AGENTS.md](AGENTS.md)**（工作契约、仓库地图、验证契约），
-机器可读索引在 **[llms.txt](llms.txt)**。核心命令：
+机器可读索引在 **[llms.txt](llms.txt)**，目录主次见 **[docs/repo-index.md](docs/repo-index.md)**
+（活跃区 vs 历史归档）。核心命令：
 
 ```powershell
 navalart audit samples/minimal.na          # 审计
@@ -55,6 +56,7 @@ navalart sample --out scratch.na           # 取一份样例试验
 ├── llms.txt                       # 面向 LLM/Agent 的仓库索引
 ├── navalart/                      # 工具封装：稳定 API + navalart 命令行
 ├── docs/                          # na-format.md（格式契约）、game-core.md（游戏文件边界）
+│                                  # repo-index.md（活跃区 vs 历史归档）
 ├── tools/sync_kit_docs.py         # 根目录文档 → 技能包快照同步与漂移检查
 ├── samples/                       # minimal.na（0 号）、seam701.na（701 双件）样例
 ├── tests/                         # Agent 接入层契约测试
