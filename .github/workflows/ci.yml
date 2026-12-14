@@ -9,6 +9,8 @@ on:
       - "**.csv"
       - "requirements.txt"
       - "pyproject.toml"
+      - ".gitignore"
+      - ".gitattributes"
       - ".github/workflows/**"
   pull_request:
   workflow_dispatch:
