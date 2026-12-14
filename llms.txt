@@ -40,6 +40,7 @@ pytest              # 离线用例，应全绿
 - `navalart render FILE --out DIR` — 用 Blender 渲染 0/701 几何；**人类监督操作时的刚需**
 - `navalart sim ap …` / `navalart sim torpedo …` — 装甲、穿深、引信、鱼雷爆炸公式的离线复算
 - `navalart sample --out X.na [--preset minimal|seam701|freeform1669]` / `navalart skill` / `navalart doctor`
+- `navalart parts --purpose 栏杆`（按用途筛原版件）、`navalart place BASE OUT --id 800 --instance-id N --position X Y Z`（放数据集原版件；功能件加 `--template`）
 
 退出码：0 通过 / 1 审计失败 / 2 用法错误 / 3 查询对象不存在。
 

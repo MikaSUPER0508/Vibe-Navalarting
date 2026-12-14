@@ -59,6 +59,8 @@ navalart audit samples/minimal.na          # 审计
 navalart compare base.na cand.na           # 比对
 navalart summary samples/seam701.na        # 陌生存档定向
 navalart parts --search 船体               # 查原版构件索引
+navalart parts --purpose 栏杆              # 按用途筛原版零件
+navalart place base.na out.na --id 800 --instance-id 90001 --position 0 1 2   # 放置原版零件
 navalart game info                         # 定位本机游戏（可选）
 navalart sim ap --penetration 400 --thickness 100 --angle 60   # 装甲/穿深复算
 navalart loft hull.obj hull.na --stations 12                   # OBJ 切站放样

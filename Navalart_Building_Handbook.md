@@ -40,6 +40,10 @@
 
 **701 顶点吸附。** 所有 701 号件统一采用 `0.001` 米（1 毫米）的吸附容差。应用零件变换后，以对应顶点的三维距离判断是否可吸附。多个对应顶点共用一个吸附点时，组内任意两点的距离也须在该阈值内。写入后回读成品，检查共用边界是否贴合。参考[彼得罗顶点吸附检查](work/petro_v14_full_audit_20261121/check_and_snap.py)。
 
+**原版零件（数据集）选型与放置。** 数据集 `Navalart_Stock_Construction_Parts.csv` 共 667 条：664 个原版建造件加 3 个隐藏兼容件。用 `navalart parts --purpose 栏杆 --search 800`（或 `--category`、`--all`）按用途、名称和分类找件，`navalart part 800` 看单条详情。字段中**尺寸跨度**是默认网格的米制包围盒，实际尺寸 = 跨度 × |scale|；`网格来源` 为「预制件默认网格」的件是现成模型，而「存档参数生成」只有 0、251、701、1669 四个（251 缆绳用 `<rope>` 字段）。**基础件ID** 标明同族变体（例如系缆柱 II/III/IV 的基础件都是 10），复制样件时连同参数和尺寸一起核对。`脚本组件` 列有 `Part_ColorMask` 等提示多色遮罩/可换色件，放置时保留其颜色字段。
+
+放置用 `navalart place BASE OUT --id 800 --instance-id N --position x y z [--rotation x y z] [--scale x y z] [--color HEX] [--gloss N] [--armor A]`，或在 Python 里用 `navalart.stock.make` 生成元素后 `navalart.stock.append` 写入。新件必须用唯一 `instanceId`，输出文件不能覆盖输入。0/701/1669 不能用 `place`，仍用 `navalart loft` 或 `native_geometry` 构造。数据集之外的原版件（本次抽查的存档里可见 306、101、49、14、81、428 等）不能凭编号空造，只能带 `--template` 从现有存档样件复制。部分功能件还带专用子元素：251 缆绳有 `<rope>`（直径和两端世界坐标），14/81/427/428 等有 `<engine>`，炮塔有 `<turret>`，250 有 `<customPart>`，1629 有 `<counterweight>`。这些字段没有通用默认值，**必须从现有存档取同型号样件当模板**：`--template SAVE`（或 `stock.extract_template`）会先深拷贝样件再改位置/颜色/装甲；`stock.make` 对已知必需额外字段的零件会拒绝无模板调用。251 的缆绳端点与直径按[缆线规则](Navalart_Project_Notes.md#彼得罗巴甫洛夫斯克与-vanguard--锚链锚洞和铁锚)填写，锚链沿用原版链节。放置后回读 `navalart summary`/`audit`，游戏内另测。
+
 ## 从 OBJ 生成或修复船体
 
 1. **取横截面并提取特征线。** 沿船长切站，分别跟踪龙骨、水线、舭折、舷侧和甲板边。OBJ 有多层壳或回折时，结合剖面和三维三角面确定哪一支是真正外表面。整体对称时在同一中心面上拟合一舷再镜像。直段用长单元，艏艉、高曲率、反曲及突变处加密，保住真实舷弧和凹入线。

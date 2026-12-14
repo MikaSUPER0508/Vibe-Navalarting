@@ -49,6 +49,8 @@ pytest                      # 离线用例，应当全绿
 | `navalart acceptance CANDIDATE [--base BASE]` | 生成验收记录 `acceptance.json/md`；`--game-tested NOTE` 记录人类实测，`--evidence FILE` 附证据 |
 | `navalart version-diff SHIP [--from A --to B]` | 相邻版本差异摘要（文件增删改/行变化，`--saves` 比较同名存档） |
 | `navalart parts --search 船体` | 查原版构件索引（667 条：664 原版件 + 3 隐藏兼容件） |
+| `navalart parts --purpose 栏杆` | 按项目用途筛原版件（如 锚与系泊、栏杆、围板与挡浪结构） |
+| `navalart place BASE OUT --id 800 --instance-id N` | 用数据集放一个原版件；功能件加 `--template SAVE` 保留专用字段 |
 | `navalart part 1669` | 取单个构件详情；不存在时退出码 3 |
 | `navalart game info [--hash]` | 定位本机游戏、读 buildid 与核心文件（未装游戏不报错） |
 | `navalart render FILE --out DIR` | 用 Blender 渲染 0/701 几何（**人类监督操作时刚需**） |

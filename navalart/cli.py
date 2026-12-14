@@ -44,7 +44,7 @@ USAGE = """navalart - NavalArt 存档离线工具
                    [--id-map MAP.json] [--preserve-groups] [--out REPORT.json]
   navalart publish --candidate FILE --target FILE --expected-sha256 HEX
                    --backup-dir DIR [--companion FILE ...] [--out REPORT.json]
-  navalart parts [--search TEXT] [--category CAT] [--limit N | --all]
+  navalart parts [--search TEXT] [--category CAT] [--purpose TEXT] [--limit N | --all]
   navalart part ID
   navalart summary FILE [--out REPORT.json]
   navalart verify PATH [PATH ...] [--forward X Y Z] [--max-parts N]
@@ -54,6 +54,9 @@ USAGE = """navalart - NavalArt 存档离线工具
                   [--method uniform|adaptive|feature] [--tolerance M]
                   [--layers N]
                   [--scale S] [--color HEX] [--armor N] [--gloss N]
+  navalart place BASE OUT --id ID --instance-id N [--position X Y Z]
+                  [--rotation X Y Z] [--scale X Y Z] [--color HEX] [--gloss G]
+                  [--armor A] [--template SAVE]
   navalart batch verify PATH... [--workers N] [--out REPORT.json] [check flags]
   navalart batch loft SRC_DIR OUT_DIR [--workers N] [--pattern GLOB] [loft flags]
   navalart history [--ship NAME] [--out REPORT.json]
@@ -118,10 +121,12 @@ def _parts(rest: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="navalart parts")
     parser.add_argument("--search", help="匹配原版 ID / 中英文名 / 用途 / 资源路径")
     parser.add_argument("--category", help="分类子串，例如 Hull、隐藏")
+    parser.add_argument("--purpose", help="项目用途子串，例如 锚与系泊、栏杆、围板与挡浪结构")
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--all", action="store_true", help="不限制返回条数")
     args = parser.parse_args(rest)
-    result = navalart.parts.search(args.search, args.category, None if args.all else args.limit)
+    result = navalart.parts.search(args.search, args.category, args.purpose,
+                                   None if args.all else args.limit)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
@@ -427,6 +432,46 @@ def _version_diff(rest: list[str]) -> int:
     return 0
 
 
+def _place(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart place")
+    parser.add_argument("base")
+    parser.add_argument("out")
+    parser.add_argument("--id", dest="part_id", type=int, required=True)
+    parser.add_argument("--instance-id", type=int, required=True)
+    parser.add_argument("--position", nargs=3, type=float, default=[0.0, 0.0, 0.0])
+    parser.add_argument("--rotation", nargs=3, type=float, default=[0.0, 0.0, 0.0])
+    parser.add_argument("--scale", nargs=3, type=float, default=[1.0, 1.0, 1.0])
+    parser.add_argument("--color", default="717C83")
+    parser.add_argument("--gloss", type=float, default=0)
+    parser.add_argument("--armor", type=float)
+    parser.add_argument("--template", help="从该存档取同型号样件作为模板（保留功能字段）")
+    args = parser.parse_args(rest)
+    try:
+        path = navalart.stock.place(
+            args.base, args.out, args.part_id, args.instance_id,
+            position=tuple(args.position), rotation=tuple(args.rotation),
+            scale=tuple(args.scale), color=args.color, gloss=args.gloss,
+            armor=args.armor, template=args.template,
+        )
+        summary = navalart.summary(path)
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
+                         ensure_ascii=False, indent=2))
+        return 1
+    print(json.dumps({
+        "passed": summary.get("passed", False),
+        "out": str(path),
+        "part_id": args.part_id,
+        "instance_id": args.instance_id,
+        "parts": summary.get("parts"),
+        "type_counts": summary.get("type_counts"),
+        "game_runtime_test": False,
+    }, ensure_ascii=False, indent=2))
+    return 0 if summary.get("passed") else 1
+
+
 def _render(rest: list[str]) -> int:
     import argparse
 
@@ -551,6 +596,8 @@ def main(argv=None) -> int:
         return _acceptance(rest)
     if command == "version-diff":
         return _version_diff(rest)
+    if command == "place":
+        return _place(rest)
     if command == "render":
         return _render(rest)
     if command == "sim":

@@ -133,11 +133,12 @@ def get(part_id: int, path=None):
     return None
 
 
-def search(query=None, category=None, limit=20, path=None) -> dict:
+def search(query=None, category=None, purpose=None, limit=20, path=None) -> dict:
     """按关键字/分类检索构件。
 
     ``query`` 会匹配原版 ID、中英文名、用途与资源路径；纯数字时优先精确命中 ID。
     ``category`` 为子串匹配（例如 ``Hull``、``隐藏``）。
+    ``purpose`` 按「项目用途」子串匹配（例如 ``锚与系泊``、``栏杆``、``围板与挡浪结构``）。
     """
     records = list(load_parts(path))
     total = len(records)
@@ -164,6 +165,10 @@ def search(query=None, category=None, limit=20, path=None) -> dict:
     if category:
         needle = str(category).casefold()
         records = [r for r in records if needle in (r.get("category") or "").casefold()]
+
+    if purpose:
+        needle = str(purpose).casefold()
+        records = [r for r in records if needle in (r.get("purpose") or "").casefold()]
 
     matched_count = len(records)
     if limit is not None:
