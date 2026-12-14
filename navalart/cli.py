@@ -10,6 +10,8 @@
     navalart summary FILE                 # 陌生存档快速定向
     navalart game info                    # 定位游戏核心文件（可选）
     navalart render FILE --out DIR        # Blender 离线渲染 0/701 几何（可选）
+    navalart sim ap …                     # 装甲/穿深公式复算（离线）
+    navalart sim torpedo …                # 鱼雷爆炸公式复算（离线）
     navalart doctor                       # 环境自检
     navalart sample --out X.na [--preset minimal|seam701]
     navalart skill                        # 打印技能说明位置
@@ -40,6 +42,9 @@ USAGE = """navalart - NavalArt 存档离线工具
   navalart game info [--install PATH] [--hash]
   navalart render FILE --out DIR [--views-json FILE] [--prefix NAME]
                    [--save-blend] [--blender PATH]
+  navalart sim ap --penetration MM --thickness MM [--angle DEG] [--caliber MM]
+                  [--mass KG --caliber MM --speed MPS [--k FACTOR]]
+  navalart sim torpedo --damage D [--distance M] [--armor MM]
   navalart doctor
   navalart sample --out FILE.na [--preset minimal|seam701]
   navalart skill
@@ -163,6 +168,66 @@ def _render(rest: list[str]) -> int:
     return 0 if report.get("passed") else 1
 
 
+def _sim(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart sim")
+    sub = parser.add_subparsers(dest="kind", required=True)
+
+    ap = sub.add_parser("ap", help="装甲与穿深复算")
+    ap.add_argument("--penetration", type=float, help="初始穿深 (mm)")
+    ap.add_argument("--mass", type=float, help="弹重 (kg)")
+    ap.add_argument("--caliber", type=float, help="口径 (mm)")
+    ap.add_argument("--speed", type=float, help="弹速 (m/s)")
+    ap.add_argument("--k", type=float, default=1.0, help="炮塔穿深系数")
+    ap.add_argument("--thickness", type=float, required=True, help="标称装甲 (mm)")
+    ap.add_argument("--angle", type=float, default=0.0, help="入射角，自法线计 (度)")
+
+    tor = sub.add_parser("torpedo", help="鱼雷爆炸复算")
+    tor.add_argument("--damage", type=float, required=True, help="爆炸伤害基准 D")
+    tor.add_argument("--distance", type=float, help="距爆心距离 (m)")
+    tor.add_argument("--armor", type=float, help="途经装甲 (mm)")
+
+    args = parser.parse_args(rest)
+
+    if args.kind == "ap":
+        if args.penetration is None:
+            if None in (args.mass, args.caliber, args.speed):
+                print(json.dumps({"passed": False, "errors": ["需提供 --penetration，或同时提供 --mass --caliber --speed"]},
+                                 ensure_ascii=False, indent=2))
+                return 2
+            penetration = navalart.sim.ap_penetration_mm(args.mass, args.caliber, args.speed, args.k)
+        else:
+            penetration = args.penetration
+        effective = navalart.sim.effective_armor_mm(args.thickness, args.angle)
+        after = navalart.sim.ap_after_armor(penetration, effective)
+        report = {
+            "passed": True,
+            "effective_armor_mm": effective,
+            "penetration_mm": penetration,
+            **after,
+            "fuse": navalart.sim.ap_fuse(args.caliber, effective) if args.caliber else None,
+            "game_runtime_test": False,
+        }
+    else:
+        radius = navalart.sim.torpedo_radius_m(args.damage)
+        report = {
+            "passed": True,
+            "radius_m": radius,
+            "game_runtime_test": False,
+        }
+        if args.distance is not None:
+            weight = navalart.sim.explosion_weight(args.distance, radius)
+            report["weight"] = weight
+            report["module_damage"] = navalart.sim.module_damage(args.damage, args.distance, radius)
+        if args.armor is not None:
+            report["armor_decay_remaining"] = navalart.sim.torpedo_armor_decay(args.damage, args.armor)
+            report["overmatch_remaining"] = navalart.sim.explosion_overmatch_remaining(args.damage, args.armor)
+
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
 def _skill() -> int:
     base = _kit.scripts_dir().parent
     candidates = [base / "SKILL.md", base / "references" / "project" / "AGENTS.md"]
@@ -196,6 +261,8 @@ def main(argv=None) -> int:
         return _game(rest)
     if command == "render":
         return _render(rest)
+    if command == "sim":
+        return _sim(rest)
     if command == "skill":
         return _skill()
     if command == "audit":

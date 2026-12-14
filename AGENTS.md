@@ -36,6 +36,9 @@ pytest                      # 离线用例，应当全绿
 | `navalart parts --search 船体` | 查原版构件索引（667 条：664 原版件 + 3 隐藏兼容件） |
 | `navalart part 1669` | 取单个构件详情；不存在时退出码 3 |
 | `navalart game info [--hash]` | 定位本机游戏、读 buildid 与核心文件（未装游戏不报错） |
+| `navalart render FILE --out DIR` | 用 Blender 渲染 0/701 几何（**人类监督操作时刚需**） |
+| `navalart sim ap --penetration 400 --thickness 100 --angle 60` | 装甲/穿深/引信公式离线复算 |
+| `navalart sim torpedo --damage 24000 --distance 5 --armor 100` | 鱼雷爆炸半径/权重/衰减公式复算 |
 | `navalart sample --out X.na [--preset minimal\|seam701]` | 复制自带样例存档做试验 |
 | `navalart doctor` | 环境自检 |
 | `navalart skill` | 打印技能说明（`SKILL.md`）位置 |

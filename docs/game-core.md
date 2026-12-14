@@ -45,6 +45,7 @@
 | 构件元数据检索 | `navalart parts` | 标准库 + CSV |
 | 装甲/炮弹/鱼雷公式复算 | `Navalart_Project_Notes.md` 记录的公式 | numpy（数值复算） |
 | 离线预览渲染 | `navalart render FILE --out DIR`（内部调 `scripts/render_na.py`） | **Blender**（人类监督操作时的刚需） |
+| 装甲/炮弹/鱼雷公式 | `navalart sim ap …`、`navalart sim torpedo …` | numpy（数值复算） |
 
 **Blender 说明**：由人类监督操作或交付时，渲染与预览验收必须用 Blender；它通过
 `--blender`、环境变量 `NAVALART_BLENDER`、PATH 或 Steam 库的 `common/Blender` 定位。

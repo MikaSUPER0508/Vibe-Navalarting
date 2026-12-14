@@ -42,6 +42,7 @@ navalart compare base.na cand.na           # 比对
 navalart summary samples/seam701.na        # 陌生存档定向
 navalart parts --search 船体               # 查原版构件索引
 navalart game info                         # 定位本机游戏（可选）
+navalart sim ap --penetration 400 --thickness 100 --angle 60   # 装甲/穿深复算
 navalart sample --out scratch.na           # 取一份样例试验
 ```
 

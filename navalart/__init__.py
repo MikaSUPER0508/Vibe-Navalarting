@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import _kit, game, parts, render
+from . import _kit, game, parts, render, sim
 
 __version__ = "0.1.0"
 __all__ = [
@@ -27,6 +27,7 @@ __all__ = [
     "parts",
     "game",
     "render",
+    "sim",
     "inspect",
     "summary",
     "compare",
