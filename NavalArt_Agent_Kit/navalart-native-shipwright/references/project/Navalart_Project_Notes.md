@@ -1,5 +1,7 @@
 # NavalArt 项目经验与注意事项
 
+> 说明：文中指向 `OUTPUT/` 的链接是历史交付记录；`OUTPUT/` 目录已于 2026-12-14 删除（仅保留小写 `outputs/`），这些链接可能已失效。
+
 ## 施里芬 V33–V42 · 2026-12-12
 
 [本轮工作记录与验收依据](work/schlieffen_v42/施里芬_V33-V42_工作记录.md) · V42 成品快照（原工程 `work/schlieffen_v42/Schlieffen_V42.na`） · [建造手册](Navalart_Building_Handbook.md#施里芬平台与双吊机)
