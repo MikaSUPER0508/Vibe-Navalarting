@@ -10,10 +10,17 @@
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e .            # 安装 navalart 包与 navalart 命令
+pip install -e ".[dev]"     # 安装 navalart 包、navalart 命令与 pytest
 navalart doctor             # 自检：全部 ok 才开工
-pytest                      # 28 个离线用例，应当全绿
+pytest                      # 离线用例，应当全绿
 ```
+
+**Blender 是「人类监督操作」时的刚需。** 本项目由人类监督操作或交付时，离线渲染
+与预览验收必须使用 Blender（`navalart render FILE --out DIR`，本机实测 Blender 4.1.1
+可正常出图）。仅无头 Agent 与 CI 可在没有 Blender 的环境里跳过渲染项——`doctor` 中
+`blender (optional)` 只问「有没有」，不代表可以不做渲染验收。Blender 可用
+`--blender` / 环境变量 `NAVALART_BLENDER` 指定，默认会查 PATH 与 Steam 库的
+`common/Blender`。
 
 `navalart doctor` 会检查 Python ≥ 3.11、上游脚本可定位、`audit_na`/`publish_na`/`native_geometry`
 可导入、numpy 可用，并用自带样例存档跑一次真实审计。**任何一项失败就先修环境，不要开始建模。**

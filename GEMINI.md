@@ -17,4 +17,7 @@ pytest              # 全绿
 
 判据：所有输出是 JSON，**只有 `passed` 是判据**；报告恒带 `game_runtime_test: false`。
 
+**Blender 是必需项**：人类监督操作或交付时的渲染与预览验收要用 Blender
+（`navalart render FILE --out DIR`）；仅无头 Agent / CI 可跳过渲染项。
+
 样例存档：`samples/minimal.na`（0 号单件）、`samples/seam701.na`（两个 701 件共享截面）。

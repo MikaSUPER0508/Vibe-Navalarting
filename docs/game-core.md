@@ -44,7 +44,12 @@
 | 世界坐标与实际网格 | `navalart.geometry().mesh(part)` | numpy |
 | 构件元数据检索 | `navalart parts` | 标准库 + CSV |
 | 装甲/炮弹/鱼雷公式复算 | `Navalart_Project_Notes.md` 记录的公式 | numpy（数值复算） |
-| 离线预览渲染 | `scripts/render_na.py` | numpy / Pillow，复杂场景需本机 Blender |
+| 离线预览渲染 | `navalart render FILE --out DIR`（内部调 `scripts/render_na.py`） | **Blender**（人类监督操作时的刚需） |
+
+**Blender 说明**：由人类监督操作或交付时，渲染与预览验收必须用 Blender；它通过
+`--blender`、环境变量 `NAVALART_BLENDER`、PATH 或 Steam 库的 `common/Blender` 定位。
+本机实测 Blender 4.1.1 对 `samples/minimal.na` 可正常输出 perspective / side / top 三张预览图。
+无头 Agent 与 CI 未安装 Blender 时只跳过渲染项，其余离线验证不受影响。
 
 ## 离线做不到什么（必须实测）
 

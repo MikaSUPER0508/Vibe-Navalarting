@@ -9,6 +9,7 @@
     navalart part 1669                    # 取单个构件详情
     navalart summary FILE                 # 陌生存档快速定向
     navalart game info                    # 定位游戏核心文件（可选）
+    navalart render FILE --out DIR        # Blender 离线渲染 0/701 几何（可选）
     navalart doctor                       # 环境自检
     navalart sample --out X.na [--preset minimal|seam701]
     navalart skill                        # 打印技能说明位置
@@ -37,6 +38,8 @@ USAGE = """navalart - NavalArt 存档离线工具
   navalart part ID
   navalart summary FILE [--out REPORT.json]
   navalart game info [--install PATH] [--hash]
+  navalart render FILE --out DIR [--views-json FILE] [--prefix NAME]
+                   [--save-blend] [--blender PATH]
   navalart doctor
   navalart sample --out FILE.na [--preset minimal|seam701]
   navalart skill
@@ -141,6 +144,25 @@ def _game(rest: list[str]) -> int:
     return 0 if report.get("passed") else 1
 
 
+def _render(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart render")
+    parser.add_argument("file")
+    parser.add_argument("--out", required=True, help="预览图输出目录")
+    parser.add_argument("--views-json")
+    parser.add_argument("--prefix", default="view")
+    parser.add_argument("--save-blend", action="store_true")
+    parser.add_argument("--blender", help="显式指定 blender 可执行文件")
+    args = parser.parse_args(rest)
+    report = navalart.render.render(
+        args.file, args.out, views_json=args.views_json, prefix=args.prefix,
+        save_blend=args.save_blend, blender=args.blender,
+    )
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report.get("passed") else 1
+
+
 def _skill() -> int:
     base = _kit.scripts_dir().parent
     candidates = [base / "SKILL.md", base / "references" / "project" / "AGENTS.md"]
@@ -172,6 +194,8 @@ def main(argv=None) -> int:
         return _summary(rest)
     if command == "game":
         return _game(rest)
+    if command == "render":
+        return _render(rest)
     if command == "skill":
         return _skill()
     if command == "audit":

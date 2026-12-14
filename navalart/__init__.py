@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import _kit, game, parts
+from . import _kit, game, parts, render
 
 __version__ = "0.1.0"
 __all__ = [
@@ -26,6 +26,7 @@ __all__ = [
     "kit",
     "parts",
     "game",
+    "render",
     "inspect",
     "summary",
     "compare",
@@ -189,6 +190,12 @@ def doctor() -> dict:
         return str(root) if root else "未安装（可选，不影响离线验证）"
 
     check("game install (optional)", game_install)
+
+    def blender_available():
+        executable = render.find_blender()
+        return str(executable) if executable else "未安装（可选，仅影响离线渲染）"
+
+    check("blender (optional)", blender_available)
     check("audit bundled fixture", sample_audit)
 
     return {
