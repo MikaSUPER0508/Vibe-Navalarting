@@ -138,3 +138,42 @@ def test_adaptive_stations_split_where_section_changes(tmp_path):
     assert any(abs(section["z"] - 5.0) < 0.01 for section in adaptive)
     assert not any(abs(section["z"] - 5.0) < 0.01 for section in uniform)
     assert len(adaptive) <= 20
+
+
+def test_layered_sections_multiply_parts_and_keep_widths(tmp_path):
+    out = tmp_path / "layered.na"
+    report = loft.build_from_obj(_obj(tmp_path), out, stations=4, mode="701", layers=4)
+    assert report["passed"] is True, report.get("errors")
+    assert report["type_counts"] == {"701": 12}  # (4-1) 段 × 4 层
+    sections = loft.slice_sections(_obj(tmp_path), stations=4, layers=4)
+    assert all(len(section["bands"]) == 4 for section in sections)
+    widths = {b["top_half_width"] for section in sections for b in section["bands"]}
+    assert all(width == pytest.approx(1.0) for width in widths)
+
+
+def test_more_layers_approximate_circle_better(tmp_path):
+    import math
+
+    radius, sides, length = 2.0, 16, 10.0
+    lines = []
+    for z in (0.0, length):
+        for i in range(sides):
+            angle = 2 * math.pi * i / sides
+            lines.append(f"v {radius * math.cos(angle):.6f} {radius * math.sin(angle):.6f} {z}")
+    for i in range(sides):
+        j = (i + 1) % sides
+        lines += [f"f {i + 1} {j + 1} {sides + j + 1}", f"f {i + 1} {sides + j + 1} {sides + i + 1}"]
+    obj = tmp_path / "cylinder.obj"
+    obj.write_text("\n".join(lines), encoding="ascii")
+
+    def area_error(layers):
+        section = loft.slice_sections(obj, stations=4, layers=layers)[1]
+        area = sum(
+            (band["top_half_width"] * 2 + band["bottom_half_width"] * 2) / 2
+            * (band["y_top"] - band["y_bottom"])
+            for band in section["bands"]
+        )
+        return abs(area - math.pi * radius * radius) / (math.pi * radius * radius)
+
+    assert area_error(2) > area_error(8) > area_error(16)
+    assert area_error(16) < 0.05
