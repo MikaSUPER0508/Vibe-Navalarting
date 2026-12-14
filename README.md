@@ -18,11 +18,38 @@ NavalArt 的 `.na` 存档本质是 XML：`root/ship/part` 下的每个零件通�
 
 进仓内容以「怎么造、怎么验」为主，成品存档本身不在此默认跟踪（见下方《仓库边界》）。
 
+## 给其他 Agent 的接入方式
+
+本仓库刻意做成「纯文本 + 可自验证」的环境，其他 Agent 克隆后不需要游戏、不需要真实存档即可开工：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e .
+navalart doctor      # 环境自检，全 ok 才继续
+pytest               # 28 个离线用例
+```
+
+接入顺序与判据写在 **[AGENTS.md](AGENTS.md)**（工作契约、仓库地图、验证契约），
+机器可读索引在 **[llms.txt](llms.txt)**。核心命令：
+
+```powershell
+navalart audit samples/minimal.na          # 审计
+navalart compare base.na cand.na           # 比对
+navalart sample --out scratch.na           # 取一份样例试验
+```
+
+所有输出为 JSON，**只有 `passed` 是判据**；报告恒带 `game_runtime_test: false`，表示离线验证不等同游戏内实测。
+
 ## 仓库结构
 
 ```
 .
 ├── AGENTS.md                      # 项目硬性约定（701 朝向、吸附容差、涂装物理、缆线件）
+├── llms.txt                       # 面向 LLM/Agent 的仓库索引
+├── navalart/                      # 工具封装：稳定 API + navalart 命令行
+├── samples/minimal.na             # 最小样例存档（供离线试验）
+├── tests/                         # Agent 接入层契约测试
 ├── Navalart_Building_Handbook.md  # 建模手册：船体 / 甲板 / 舰桥 / 围板 / 轴舵 / 减件 / 验收
 ├── Navalart_Project_Notes.md      # 项目经验：装甲、炮弹、鱼雷、物理精简、参考船实例
 ├── Navalart_Livery_Study.md       # 涂装研究
@@ -44,10 +71,11 @@ NavalArt 的 `.na` 存档本质是 XML：`root/ship/part` 下的每个零件通�
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 2. 安装依赖
-pip install -r requirements.txt
+# 2. 安装依赖与 navalart 命令
+pip install -e .
 
-# 3. 跑测试（19 个离线用例，全部使用构造 fixture，不碰真实存档）
+# 3. 自检 + 跑测试（28 个离线用例，不碰真实存档）
+navalart doctor
 pytest
 ```
 

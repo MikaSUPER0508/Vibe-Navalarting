@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Vibe-Navalarting 样例存档（供 Agent 离线试验用，非交付件）
+
+  结构刻意保持最小：一个 0 号可调船体零件 + 一个零件组。
+  用途：
+    navalart audit samples/minimal.na
+    navalart compare samples/minimal.na samples/minimal.na
+  需要 701 顶点件的样例时，运行上游 demo_701.py 生成。
+-->
+<root>
+  <ship author="vibe-navalarting-sample">
+    <part id="0" instanceId="2">
+      <data length="1" height="1" frontWidth="1" backWidth="1" />
+      <position x="0" y="0" z="0" />
+      <rotation x="0" y="0" z="0" />
+      <scale x="1" y="1" z="1" />
+    </part>
+    <partGroups>
+      <group name="sample" hotkey="1" primary="2" ids="2" />
+    </partGroups>
+  </ship>
+</root>

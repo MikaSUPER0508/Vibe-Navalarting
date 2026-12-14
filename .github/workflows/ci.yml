@@ -3,19 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
-    paths:
-      - "**.py"
-      - "**.md"
-      - "**.csv"
-      - "requirements.txt"
-      - "pyproject.toml"
-      - ".gitignore"
-      - ".gitattributes"
-      - ".github/workflows/**"
   pull_request:
   workflow_dispatch:
 
 jobs:
+  # 上游脚本自带的 19 个用例：验证存档审计/几何/组合件行为
   test:
     name: pytest (${{ matrix.python-version }} / ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -39,10 +31,43 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install pytest numpy
 
-      - name: Show layout
-        run: |
-          python --version
-          git ls-files | wc -l
+      - name: Tracked file count
+        run: git ls-files
 
-      - name: Run offline test suite
-        run: pytest -q
+      - name: Run upstream test suite
+        run: pytest -q NavalArt_Agent_Kit/navalart-native-shipwright/scripts
+
+  # Agent 接入层：证明「克隆即可用」——装包、自检、审计样例、跑契约测试
+  agent-env:
+    name: agent-env (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install as an agent would
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Environment self-check
+        run: navalart doctor
+
+      - name: Audit the bundled sample
+        run: navalart audit samples/minimal.na
+
+      - name: Module invocation works too
+        run: python -m navalart version
+
+      - name: Agent contract tests
+        run: pytest -q tests

@@ -28,13 +28,17 @@ dev = [
     "pytest>=8.0",
 ]
 
+[project.scripts]
+navalart = "navalart.cli:main"
+
 # 当前脚本以「脚本目录即模块目录」的方式互相导入（from audit_na import ...），
 # 因此测试路径与 pythonpath 都指向技能包的 scripts 目录。
 [tool.pytest.ini_options]
-testpaths = ["NavalArt_Agent_Kit/navalart-native-shipwright/scripts"]
+testpaths = ["tests", "NavalArt_Agent_Kit/navalart-native-shipwright/scripts"]
 pythonpath = ["NavalArt_Agent_Kit/navalart-native-shipwright/scripts"]
 python_files = ["test_*.py"]
 addopts = "-q"
 
-[tool.setuptools]
-py-modules = []
+# 只打包本项目的 navalart 包；仓库里数千个案例脚本不参与打包
+[tool.setuptools.packages.find]
+include = ["navalart*"]

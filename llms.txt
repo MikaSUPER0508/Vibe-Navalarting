@@ -1,0 +1,55 @@
+# Vibe-Navalarting
+
+> NavalArt 原生船体与结构建模的方法库、验收规则与离线验证工具链。
+> 本文件面向自动化 Agent：给出最短可执行路径。人类请读 README.md。
+
+## 是什么
+
+NavalArt 的 `.na` 存档是 XML（`root/ship/part`，靠 `position`/`rotation`/`scale` 变换到世界坐标）。
+本仓库把建模经验、硬性验收规则和 Python 工具集中版本化，二进制成品不入库。
+
+## 30 秒接入
+
+```bash
+python -m venv .venv && . .venv/bin/activate    # Windows: .\.venv\Scripts\Activate.ps1
+pip install -e .
+navalart doctor     # 全 ok 再开工
+pytest              # 28 个离线用例
+```
+
+## 命令
+
+- `navalart audit FILE` — 审计 `.na`：件数、编组、未知模组件
+- `navalart compare BASE CAND` — 底稿/候选比对（件数上限、允许改动件）
+- `navalart publish --candidate … --target … --expected-sha256 … --backup-dir …` — 备份+原子替换
+- `navalart doctor` / `navalart sample --out X.na` / `navalart skill`
+
+## 判据
+
+所有输出是 JSON，**只有 `passed` 是判据**。报告恒带 `game_runtime_test: false`：
+离线验证 ≠ 游戏内实测。
+
+## 硬性规则（摘要）
+
+- 701 件 ABCD 面必须朝前，逐件回读最终文件确认。
+- 701 顶点吸附容差统一 `0.001 m`。
+- 纯涂装薄片关闭物理（`ignorePhysics="true"`）；承重件沿用自身物理。
+- 缆线用原版 251 号件，锚链用原版链节件。
+
+完整契约见 [AGENTS.md](AGENTS.md)。
+
+## 资料索引
+
+- [AGENTS.md](AGENTS.md) — Agent 工作契约与仓库地图
+- [README.md](README.md) — 项目总览与仓库边界
+- [Navalart_Building_Handbook.md](Navalart_Building_Handbook.md) — 建模手册
+- [Navalart_Project_Notes.md](Navalart_Project_Notes.md) — 经验库（装甲/炮弹/鱼雷/物理）
+- [Navalart_Livery_Study.md](Navalart_Livery_Study.md) — 涂装
+- [Navalart_Stock_Construction_Parts.csv](Navalart_Stock_Construction_Parts.csv) — 原版件索引
+- [NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md](NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md) — 技能说明
+- [samples/minimal.na](samples/minimal.na) — 最小样例存档
+
+## 不做什么
+
+不提交 `.na`/`.png`/`.zip`/`deps/`/`.venv/`；不刷新 `--expected-sha256` 绕过发布保护；
+不把离线结论表述为游戏内验证通过。

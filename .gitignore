@@ -95,3 +95,10 @@ work/sites/navalart-regression/
 # 5) 需要个别放行的文件（例如某个验收记录），用强制加入：
 #      git add -f path/to/Verification.json
 # ============================================================================
+
+# 样例存档是刻意入库的：给 Agent 做离线试验的最小 .na
+!samples/
+!samples/*.na
+
+# 面向 LLM/Agent 的仓库索引（虽然也是 .txt，但必须入库）
+!llms.txt
