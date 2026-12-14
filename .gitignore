@@ -92,6 +92,9 @@ dist/
 .agents/
 .codex/
 
+# --- 已删除的历史交付目录（大写 OUTPUT）；只保留小写 outputs/ ---
+OUTPUT/
+
 # --- 嵌套的独立仓库（自带 .git 历史，应从父仓库排除后单独管理）---
 work/sites/navalart-regression/
 

@@ -181,6 +181,12 @@ def _verify(rest: list[str]) -> int:
                         help="薄片状 0/701 件必须 ignorePhysics=true")
     parser.add_argument("--livery-max-thickness", type=float, default=0.02)
     parser.add_argument("--livery-max-size", type=float, default=3.5)
+    parser.add_argument("--livery-min-y", type=float, default=0.0,
+                        help="只检查位置高于该值的零件（默认 0，水线以上）")
+    parser.add_argument("--livery-max-armor-0", type=float, default=5.0)
+    parser.add_argument("--livery-max-armor-701", type=float, default=32.0)
+    parser.add_argument("--livery-max-volume-0", type=float, default=0.125)
+    parser.add_argument("--livery-max-volume-701", type=float, default=1.5)
     parser.add_argument("--check-cables", action="store_true",
                         help="细长 0/701 件疑似缆线（应改用 251 号件）")
     parser.add_argument("--cable-max-diameter", type=float, default=0.05)
@@ -199,6 +205,11 @@ def _verify(rest: list[str]) -> int:
         check_livery=args.check_livery,
         livery_max_thickness=args.livery_max_thickness,
         livery_max_size=args.livery_max_size,
+        livery_min_y=args.livery_min_y,
+        livery_max_armor_0=args.livery_max_armor_0,
+        livery_max_armor_701=args.livery_max_armor_701,
+        livery_max_volume_0=args.livery_max_volume_0,
+        livery_max_volume_701=args.livery_max_volume_701,
         check_cables=args.check_cables,
         cable_max_diameter=args.cable_max_diameter,
         cable_min_length=args.cable_min_length,

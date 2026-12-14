@@ -91,7 +91,7 @@ navalart.game.info()                            # 游戏安装与核心文件（
 | `navalart/` | 本仓库的工具封装（CLI + 稳定 API） | 调工具时 |
 | `docs/na-format.md` | `.na` 存档格式契约（元素/属性/编码/验收） | 解析或生成存档前 |
 | `docs/game-core.md` | 游戏核心文件、版本核对、离线渲染/模拟边界 | 需要游戏数据时 |
-| `docs/repo-index.md` | 活跃区 vs 历史归档（`work/`、`outputs/`、`OUTPUT/` 不要通读） | 第一次进仓库时 |
+| `docs/repo-index.md` | 活跃区 vs 历史归档（`work/`、`outputs/` 不要通读） | 第一次进仓库时 |
 | `docs/shipbuilding-workflow.md` | **造船主线**：读底稿→选件构造→验收→渲染→发布 | 开工第一步 |
 | `docs/mission.md` | 项目使命：最大化 Agent 造船能力、多快好省、算力换人力 | 理解取舍原则 |
 | `docs/iteration-guide.md` | 同舰多版本如何接续（history / new-case / STATE.md） | 接手已有船时 |
@@ -101,7 +101,7 @@ navalart.game.info()                            # 游戏安装与核心文件（
 | `tests/` | Agent 接入层契约测试 | 改代码后 |
 | `tools/sync_kit_docs.py` | 根目录文档 → 技能包快照的同步与漂移检查 | 改过上述文档后 |
 | `work/<case>/` | 逐版本施工记录：脚本 + 输入副本 + STATE.md | 复现历史返工 |
-| `outputs/`、`OUTPUT/` | 阶段性交付（存档/预览图，**不进 git**） | 查历史成品 |
+| `outputs/` | 阶段性交付（存档/预览图，**不进 git**） | 查历史成品 |
 
 **资料权威性**：根目录文档是唯一权威；`NavalArt_Agent_Kit/.../references/project/`
 下的同名文档是生成快照（会做链接扁平化），不要直接改那几份。改完根目录文档后跑：

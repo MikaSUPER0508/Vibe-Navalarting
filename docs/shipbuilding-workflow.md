@@ -113,7 +113,7 @@ navalart publish --candidate demo.na --target <现场存档> `
 |---|---|
 | 施里芬当前迭代 | `schlieffen_v53/` |
 | 历史案例（只查不通读） | `work/<case>/STATE.md` |
-| 参考存档与交付 | `outputs/`、`OUTPUT/`（成品本地留存，不入库） |
+| 参考存档与交付 | `outputs/`（成品本地留存，不入库） |
 | 格式契约 | `docs/na-format.md` |
 | 游戏文件与离线边界 | `docs/game-core.md` |
 | 目录主次 | `docs/repo-index.md` |

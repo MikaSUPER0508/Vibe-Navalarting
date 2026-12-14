@@ -26,6 +26,9 @@ DEFAULT_SEAM_TOLERANCE = 0.001
 DEFAULT_SEAM_BAND = 0.005
 DEFAULT_LIVERY_MAX_THICKNESS = 0.02
 DEFAULT_LIVERY_MAX_SIZE = 3.5
+DEFAULT_LIVERY_MIN_Y = 0.0
+DEFAULT_LIVERY_MAX_ARMOR = {0: 5.0, 701: 32.0}
+DEFAULT_LIVERY_MAX_VOLUME = {0: 0.125, 701: 1.5}
 DEFAULT_CABLE_MAX_DIAMETER = 0.05
 DEFAULT_CABLE_MIN_LENGTH = 1.0
 #: 原版链节件（来自构件目录：163/191/228/1114–1121）
@@ -330,14 +333,49 @@ def _geometry_parts(parts, geometry):
     return result
 
 
-def _livery_report(parts, geometry, max_thickness, max_size) -> dict:
+def _livery_report(parts, geometry, max_thickness, max_size, min_y=0.0,
+                   armor_limits=None, volume_limits=None) -> dict:
+    """疑似纯涂装薄片：薄、尺寸受限、装甲薄、高于水线、体积不超过上限。
+
+    这些边界来自项目笔记里彼得罗的筛选口径（其他船可按需调整）。
+    """
+    armor_limits = armor_limits or DEFAULT_LIVERY_MAX_ARMOR
+    volume_limits = volume_limits or DEFAULT_LIVERY_MAX_VOLUME
     violations = []
+    details = []
     for part, dims in _geometry_parts(parts, geometry):
-        if dims[0] <= max_thickness and dims[2] <= max_size:
-            if part.get("ignorePhysics") != "true":
-                violations.append(int(part.get("instanceId")))
+        part_type = int(part.get("id") or 0)
+        armor_element = part.find("armor")
+        armor = None
+        if armor_element is not None and armor_element.get("value") not in (None, ""):
+            try:
+                armor = float(armor_element.get("value"))
+            except ValueError:
+                armor = None
+        position = part.find("position")
+        y = 0.0
+        if position is not None and position.get("y") not in (None, ""):
+            try:
+                y = float(position.get("y"))
+            except ValueError:
+                y = 0.0
+        volume = float(dims[0] * dims[1] * dims[2])
+        candidate = (
+            dims[0] <= max_thickness
+            and dims[2] <= max_size
+            and volume <= volume_limits.get(part_type, volume_limits.get(701, 1.5))
+            and y >= min_y
+            and (armor is None or armor <= armor_limits.get(part_type, armor_limits.get(701, 32.0)))
+        )
+        if candidate and part.get("ignorePhysics") != "true":
+            instance_id = int(part.get("instanceId"))
+            violations.append(instance_id)
+            details.append({"instanceId": instance_id, "part_type": part_type,
+                            "dims_m": [round(float(v), 6) for v in dims],
+                            "armor_mm": armor, "y_m": y, "volume_m3": round(volume, 6)})
     return {"enabled": True, "max_thickness_m": max_thickness, "max_size_m": max_size,
-            "violations": violations}
+            "min_y_m": min_y, "max_armor_mm": armor_limits, "max_volume_m3": volume_limits,
+            "violations": violations, "details": details[:20], "candidates_checked": len(parts)}
 
 
 def _cable_report(parts, geometry, max_diameter, min_length) -> dict:
@@ -379,6 +417,9 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
                 seam_band=DEFAULT_SEAM_BAND, seam_allow_gap=0.0,
                 check_livery=False, livery_max_thickness=DEFAULT_LIVERY_MAX_THICKNESS,
                 livery_max_size=DEFAULT_LIVERY_MAX_SIZE,
+                livery_min_y=DEFAULT_LIVERY_MIN_Y,
+                livery_max_armor_0=5.0, livery_max_armor_701=32.0,
+                livery_max_volume_0=0.125, livery_max_volume_701=1.5,
                 check_cables=False, cable_max_diameter=DEFAULT_CABLE_MAX_DIAMETER,
                 cable_min_length=DEFAULT_CABLE_MIN_LENGTH,
                 check_anchor_chain=False,
@@ -436,7 +477,12 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
             )
 
     if check_livery:
-        livery = _livery_report(parts_livery, geometry, livery_max_thickness, livery_max_size)
+        livery = _livery_report(
+            parts_livery, geometry, livery_max_thickness, livery_max_size,
+            min_y=livery_min_y,
+            armor_limits={0: livery_max_armor_0, 701: livery_max_armor_701},
+            volume_limits={0: livery_max_volume_0, 701: livery_max_volume_701},
+        )
         checks["livery_physics"] = livery
         if livery["violations"]:
             errors.append(
