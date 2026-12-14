@@ -112,6 +112,7 @@ def section_at(vertices, triangles, z, epsilon=1e-6, layers=1, levels=None):
     if height <= epsilon:
         return None
     overall = float(np.abs(grid[:, 0]).max())
+    explicit_levels = levels is not None
     if levels is None:
         layers = max(1, int(layers))
         levels = np.linspace(y_max, y_min, layers + 1)
@@ -125,7 +126,7 @@ def section_at(vertices, triangles, z, epsilon=1e-6, layers=1, levels=None):
     fallback_top = float(np.abs(grid[grid[:, 1] >= y_max - band][:, 0]).max())
     fallback_bottom = float(np.abs(grid[grid[:, 1] <= y_min + band][:, 0]).max())
     fallback = max(fallback_top, fallback_bottom)
-    if levels is None and layers == 1:
+    if not explicit_levels and layers == 1:
         # 单层：沿用带内最大宽度（历史行为，作快速近似）
         widths = [fallback_top, fallback_bottom]
     else:
@@ -244,9 +245,20 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
                 merged.append(y)
         if len(merged) < 2:
             merged = [max(item[2] for item in sampled), min(item[1] for item in sampled)]
+        global_top = max(item[2] for item in sampled)
+        global_bottom = min(item[1] for item in sampled)
         sections = []
-        for z, _, _, _ in sampled:
-            section = section_at(vertices, triangles, z, epsilon, levels=merged)
+        for z, y_min, y_max, _ in sampled:
+            # 全局特征层位按相对高度映射到本站自身范围，避免越界回退到 overall
+            span = global_top - global_bottom
+            own_span = y_max - y_min
+            if span <= 0 or own_span <= 0:
+                continue
+            station_levels = [
+                y_max - (global_top - level) / span * own_span
+                for level in merged
+            ]
+            section = section_at(vertices, triangles, z, epsilon, levels=station_levels)
             if section is not None:
                 sections.append(section)
     else:

@@ -16,7 +16,10 @@ def test_acceptance_writes_offline_record(tmp_path):
     assert record["game_runtime_test"] is False
     assert (out / "acceptance.json").is_file()
     assert (out / "acceptance.md").is_file()
-    assert "离线验收" in (out / "acceptance.md").read_text(encoding="utf-8")
+    markdown = (out / "acceptance.md").read_text(encoding="utf-8")
+    assert "离线验收" in markdown
+    assert "seams" in markdown  # markdown 必须列出所有检查项，不能只投影一部分
+    assert "livery_physics" in markdown
     saved = json.loads((out / "acceptance.json").read_text(encoding="utf-8"))
     assert saved["offline"]["passed"] is True
     assert all(item["status"] == "pending" for item in saved["game_checks"])

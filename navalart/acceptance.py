@@ -44,7 +44,7 @@ def acceptance(candidate, base=None, out_dir=None, max_parts=None,
         import navalart
 
         try:
-            compare_report = navalart.compare(base, candidate)
+            compare_report = navalart.compare(base, candidate, max_parts=max_parts)
         except Exception as exc:  # noqa: BLE001 - 记录里保留异常而不中断
             compare_report = {"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]}
 
@@ -109,10 +109,7 @@ def render_markdown(record: dict) -> str:
         "## 离线验收",
         "",
         f"- **passed**: `{str(record.get('passed')).lower()}`",
-        "- 检查项：" + json.dumps(
-            {k: v for k, v in offline.get("checks", {}).items() if k in
-             ("audit", "max_parts", "orientation_701", "ordering_701", "inversion_701")},
-            ensure_ascii=False),
+        "- 检查项：" + json.dumps(offline.get("checks", {}), ensure_ascii=False)[:1200],
         "",
     ]
     if offline.get("errors"):

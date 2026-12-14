@@ -43,3 +43,24 @@
   `--check-seams`（0.001 m 接缝）、`--check-livery`（涂装物理）、`--check-cables`（251 缆线）；
   `navalart loft` OBJ→701/1669 放样与 1669 样例（离线审计通过，游戏内未验证）。
 - **仍未做**：锚链使用原版链节件的自动校验；批量还原/构造流水线；高精度特征线拟合放样。
+
+## 2026-12-14 20:20 · Gemini（桌面窗口）审阅 main @ `0fd5b49`
+
+- **方式**：桌面 Gemini 窗口，只读拉取公开仓库；中文、简述四点；未修改文件。
+- **发现与采纳**：
+  1. `loft.section_at` 在给 `levels` 赋值后再判断 `levels is None` 恒为假，单层“带内最大宽度”
+     回退失效 → 已用 `explicit_levels` 标记修复，并补回归测试。
+  2. `--method feature` 用全局层位时，部分站的 y 范围更小会越界并回退到 overall 宽度 →
+     已改为按相对高度映射到本站 `[y_min, y_max]`，并补测试。
+  3. `--check-livery` / `--check-cables` 用世界 AABB 会被旋转放大 → 已改为去掉旋转后的
+     本地缩放尺寸判定（薄片旋转 45° 仍能识别），补测试。
+  4. `inversion_701` 只查 A/B–C/D 端 → 已补 I/II–III/IV 端，并补两端测试。
+  5. `acceptance` 的 markdown 只输出部分检查项、compare 未传 `--max-parts` → markdown 改为
+     输出全部检查项，compare 传 `max_parts`。
+  6. `history.render_diff_markdown` 未输出 `game_runtime_test`、比较细节 → 已补声明与
+     added/removed ids，并注明差异只统计文本资产。
+- **未采纳/待办（记录在案）**：
+  - `--check-seams` 仍只查 701 顶点对顶点（不查 T 型接缝与 0/1669 接缝，且 1–5 mm
+    刻意工艺缝隙可能误报；距离 > band 的明显错缝不统计）——需更复杂拓扑与阈值策略；
+  - `inversion_701` 对“有意倒扣安装”的 701 会判失败（按当前硬性约定，倒扣视为不合法）；
+  - `--method feature` 目前只按均匀 z 采样，未与 adaptive 的纵向加密混合。

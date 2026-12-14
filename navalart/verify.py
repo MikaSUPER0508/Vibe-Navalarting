@@ -112,23 +112,33 @@ def _local_ordering(part, tolerance=1e-9) -> dict | None:
 def _world_ordering(vertices, min_cos=DEFAULT_WORLD_UP_MIN_COS) -> dict:
     """检查世界坐标下 701 是否被旋转/负缩放上下倒置。
 
-    用本地上下向量（A/B 均值减 C/D 均值）经变换后的世界方向判断：若它几乎水平
-    （例如立墙），上下无意义则跳过；若明显朝下则判定倒置。
+    分别用前端（A/B 均值减 C/D 均值）与后端（I/II 均值减 III/IV 均值）经变换后的
+    世界方向判断：若它几乎水平（例如立墙），上下无意义则跳过；若明显朝下则判定倒置。
     """
     import numpy as np
 
-    world_up = vertices[:2].mean(axis=0) - vertices[2:4].mean(axis=0)
-    length = float(np.linalg.norm(world_up))
-    if length < 1e-9:
+    checked = False
+    cosines = []
+    for label, top, bottom in (
+        ("AB 在 CD", vertices[:2], vertices[2:4]),
+        ("I/II 在 III/IV", vertices[4:6], vertices[6:8]),
+    ):
+        world_up = top.mean(axis=0) - bottom.mean(axis=0)
+        length = float(np.linalg.norm(world_up))
+        if length < 1e-9:
+            continue
+        cos_up = float(world_up[1] / length)
+        if abs(cos_up) < min_cos:
+            continue
+        checked = True
+        cosines.append(cos_up)
+        if cos_up < 0:
+            return {"checked": True, "skipped": False, "violated": True, "cos_up": cos_up,
+                    "reason": f"世界坐标下 {label} 之下（旋转/负缩放导致上下倒置）"}
+    if not checked:
         return {"checked": False, "skipped": True, "violated": False, "reason": None}
-    cos_up = float(world_up[1] / length)
-    if abs(cos_up) < min_cos:
-        return {"checked": False, "skipped": True, "violated": False, "reason": None,
-                "cos_up": cos_up}
-    if cos_up < 0:
-        return {"checked": True, "skipped": False, "violated": True, "cos_up": cos_up,
-                "reason": "世界坐标下 AB 在 CD 之下（旋转/负缩放导致上下倒置）"}
-    return {"checked": True, "skipped": False, "violated": False, "cos_up": cos_up, "reason": None}
+    return {"checked": True, "skipped": False, "violated": False,
+            "cos_up": min(cosines), "reason": None}
 
 
 def _seam_report(parts_701, geometry, tolerance, band) -> dict:
@@ -184,13 +194,22 @@ def _seam_report(parts_701, geometry, tolerance, band) -> dict:
 
 
 def _geometry_parts(parts, geometry):
-    """为每个 0/701 件返回 (part, world_dims) 供尺寸类检查使用。"""
+    """为每个 0/701 件返回 (part, 本地缩放尺寸) 供尺寸类检查使用。
+
+    去掉旋转后再取包围盒：世界 AABB 会被旋转放大，把薄片误判成厚件。
+    """
+    import copy
     import numpy as np
 
     result = []
     for part in parts:
         try:
-            vertices, _ = geometry.mesh(part)
+            local = copy.deepcopy(part)
+            rotation = local.find("rotation")
+            if rotation is not None:
+                for axis in ("x", "y", "z"):
+                    rotation.set(axis, "0")
+            vertices, _ = geometry.mesh(local)
         except ValueError:
             continue
         dims = np.asarray(vertices).max(axis=0) - np.asarray(vertices).min(axis=0)

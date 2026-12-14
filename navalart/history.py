@@ -345,7 +345,8 @@ def render_diff_markdown(report: dict) -> str:
         f"- 目标目录：`{report['to_path']}`",
         f"- 标题：{report['state_titles'].get('from')} → {report['state_titles'].get('to')}",
         f"- 文件变化：新增 {report['totals']['added']} / 删除 {report['totals']['removed']}"
-        f" / 修改 {report['totals']['changed']}",
+        f" / 修改 {report['totals']['changed']}（仅文本资产）",
+        "- game_runtime_test: `false`（离线差异摘要，未做游戏内实测）",
         "",
     ]
     for title, key in (("新增文件", "added"), ("删除文件", "removed"), ("修改文件", "changed")):
@@ -359,6 +360,10 @@ def render_diff_markdown(report: dict) -> str:
     if report["compares"]:
         lines += ["## 存档比较", ""]
         for item in report["compares"]:
-            lines.append(f"- `{item['file']}`: passed={item['passed']} errors={item.get('errors')}")
+            lines.append(
+                f"- `{item['file']}`: passed={item['passed']} "
+                f"added_ids={item.get('added_ids')} removed_ids={item.get('removed_ids')} "
+                f"errors={item.get('errors')}"
+            )
         lines.append("")
     return "\n".join(lines)

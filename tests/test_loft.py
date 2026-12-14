@@ -203,3 +203,40 @@ def test_feature_method_extracts_hull_feature_levels(tmp_path):
                                  tolerance=0.02, mode="701", layers=1)
     assert report["passed"] is True, report.get("errors")
     assert report["type_counts"] == {"701": (5 - 1) * len(sections[2]["bands"])}
+
+
+def test_single_layer_keeps_band_fallback_width(tmp_path):
+    """回归：levels 赋值后 `levels is None` 恒假，单层会错误地走分层路径。"""
+    import math
+
+    radius, sides, length = 2.0, 16, 10.0
+    lines = []
+    for z in (0.0, length):
+        for i in range(sides):
+            angle = 2 * math.pi * i / sides
+            lines.append(f"v {radius * math.cos(angle):.6f} {radius * math.sin(angle):.6f} {z}")
+    for i in range(sides):
+        j = (i + 1) % sides
+        lines += [f"f {i + 1} {j + 1} {sides + j + 1}", f"f {i + 1} {sides + j + 1} {sides + i + 1}"]
+    obj = tmp_path / "cylinder.obj"
+    obj.write_text("\n".join(lines), encoding="ascii")
+    section = loft.slice_sections(obj, stations=4, layers=1)[1]
+    # 带内最大宽度（约 1.43）而不是极点处的 1% 下限（0.04）
+    assert section["top_half_width"] > 0.5
+
+
+def test_feature_levels_are_scaled_into_each_station_range(tmp_path):
+    # z=0 处 y∈[-1,1]，z=10 处 y∈[-1,0]（甲板高度随纵向变化）
+    path = tmp_path / "sheer.obj"
+    path.write_text(
+        "v -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\n"
+        "v -1 -1 10\nv 1 -1 10\nv 1 0 10\nv -1 0 10\n"
+        "f 1 2 3\nf 1 3 4\nf 5 7 6\nf 5 8 7\nf 1 6 2\nf 1 5 6\n"
+        "f 2 7 3\nf 2 6 7\nf 3 8 4\nf 3 7 8\nf 4 5 1\nf 4 8 5\n",
+        encoding="ascii",
+    )
+    sections = loft.slice_sections(path, stations=5, method="feature", tolerance=0.01)
+    for section in sections:
+        for band in section["bands"]:
+            assert band["y_top"] <= section["y_max"] + 1e-6
+            assert band["y_bottom"] >= section["y_min"] - 1e-6

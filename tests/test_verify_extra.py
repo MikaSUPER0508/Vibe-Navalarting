@@ -121,3 +121,27 @@ def test_anchor_chain_heuristic_flags_small_repeated_builds(tmp_path):
     assert report["checks"]["anchor_chain"]["candidates"]
     # 未开启该检查时不受影响
     assert verify.verify_file(out)["passed"] is True
+
+
+def test_livery_detection_uses_local_dims_not_world_aabb(tmp_path):
+    """薄片绕 Z 旋转 45° 后世界 AABB 变厚，本地尺寸检查仍应识别为薄片。"""
+    geometry = navalart.geometry()
+    thin = geometry.make_vertex_hull(1, _base_box_vertices(y=0.005))
+    thin.find("rotation").set("z", "45")
+    out = _write_parts([thin], tmp_path / "thin_rotated.na")
+    report = verify.verify_file(out, check_livery=True)
+    assert report["passed"] is False
+    assert report["checks"]["livery_physics"]["violations"] == [1]
+
+
+def test_world_ordering_checks_both_ends():
+    """前端正常、后端（I–IV）倒置时也要判倒置。"""
+    import numpy as np
+
+    vertices = np.array([
+        [-1, 1, 2], [1, 1, 2], [-1, 0, 2], [1, 0, 2],   # A/B 上，C/D 下
+        [-1, 0, 0], [1, 0, 0], [-1, 1, 0], [1, 1, 0],   # I/II 在下，III/IV 在上
+    ], dtype=float)
+    report = verify._world_ordering(vertices)
+    assert report["violated"] is True
+    assert "I/II" in report["reason"]

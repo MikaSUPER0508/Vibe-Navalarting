@@ -41,7 +41,7 @@ NavalArt 的船只存档（`.na`）动辄数千件零件，手工还原与返工
 ## 当前能力与下一步
 
 **已有**：`verify` / `audit` / `compare` / `publish` / `render` / `summary` / `parts` /
-`game` / `sim`、0 与 701 的构造原语与样例、135 个离线测试、CI（Windows/Linux × 3.12–3.14）。
+`game` / `sim`、0 与 701 的构造原语与样例、139 个离线测试、CI（Windows/Linux × 3.12–3.14）。
 
 **已完成（2026-12-14 追加）**：
 - `verify --check-seams`（0.001 m 跨件吸附）、`--check-livery`（涂装物理）、`--check-cables`（251 缆线）；
