@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vibe-navalarting"
+version = "0.1.0"
+description = "NavalArt 原生船体与结构建模的方法库、验收规则与离线工具链"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+
+# 核心几何与存档解析所需的运行时依赖
+dependencies = [
+    "numpy>=2.0",
+    "shapely>=2.0",
+    "pillow>=10.0",
+    "fsspec>=2024.1",
+]
+
+[project.optional-dependencies]
+# 渲染与数值分析才需要，按需安装
+render = [
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+# 当前脚本以「脚本目录即模块目录」的方式互相导入（from audit_na import ...），
+# 因此测试路径与 pythonpath 都指向技能包的 scripts 目录。
+[tool.pytest.ini_options]
+testpaths = ["NavalArt_Agent_Kit/navalart-native-shipwright/scripts"]
+pythonpath = ["NavalArt_Agent_Kit/navalart-native-shipwright/scripts"]
+python_files = ["test_*.py"]
+addopts = "-q"
+
+[tool.setuptools]
+py-modules = []

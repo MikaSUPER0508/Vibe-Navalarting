@@ -1,0 +1,4 @@
+interface:
+  display_name: "NavalArt 原生造舰"
+  short_description: "依据 OBJ 制作与修复 NavalArt 原生船体、上层建筑及附属结构"
+  default_prompt: "使用 $navalart-native-shipwright，参照指定 OBJ 和当前存档完成建模，控制件数并保留备份。"

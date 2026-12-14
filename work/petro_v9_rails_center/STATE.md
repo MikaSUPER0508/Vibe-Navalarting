@@ -1,0 +1,19 @@
+# V9 + separate five-point star
+
+User explicitly requested: create a five-point star out of parts in CustomParts; add deck railings to V8 using St Vincent practice; move the offset superstructure back to the center axis; output V9. The star is a separate reusable custom part, not installed on the ship.
+
+Input: live user-resaved V8 captured as `input.na`, 2615 parts, SHA-256 ea7489a4f5502a70de6057d0d1e6eb4df29589831af8aff4342e7a87de51a6ea. Compared to the delivered V8, there are no added/deleted parts or material/numeric changes above 1 mm; only game serialization drift. Preserve current input as the authority.
+
+Build: `build.py` and `build_star.py`. V9 candidate: 2994 parts, SHA-256 f722dd9a31497212b79fb8e4ff969c7bae58e013274add973a64553aef8789a2. Original 2615 parts remain; 463 parts in the union of Superstructure and Funnels are translated X=-47.02644 once each to X=0. The duplicate user selection group is retained without double-transforming its members. All other original element fields and all geometry are preserved.
+
+Reference practice was read directly from D:\GPT\2026-10-28\navalart-na-3000-vanguard-napoli-prussia\work\v4\build_v4.py and validate_v4.py: St Vincent V4 uses native 0 round stanchions, length1.1 m, diameter0.035 m, spacing3 m, 0.18 m inset, roots embedded0.025 m, color5E6161, continuous convex-body clearance checks. V9 follows those dimensions and adds three 0.018 m horizontal bars at 0.35,0.70,1.075 m above the railing guide. The existing ten groups are kept; new railings are added to Deck perimeter.
+
+Railing total: 379 native0 pieces, comprising157 posts and222 bars; total2994 stays below3000. The actual deck perimeter is extracted from finished V8 geometry. A 3-D guide fit with0.04 m tolerance keeps bars and posts aligned; maximum straight bar length12 m. Posts use approximately3.011 m spacing on the main run and2.895 m on the short bow run. The paths leave anchor mouths Z102.4..107.1 and the nose beyondZ118.4 clear. Restored structures and gun pedestals were checked using inflated convex-body clipping; no clashes found. All157 posts have feet inside actual deck surfaces, buried0.025 m and connected to all three bars.156 posts are entirely on existing blue paint; the stern center post is on existing wood. Do not repaint approved stern decking to change this incidental paint classification.
+
+The independent star is `五角星_原生5件/五角星_原生5件.napart` with a same-name512x512 RGBA transparent PNG thumbnail. Five closed native701 kite prisms make one solid star projection without gaps or overlaps. Height1 m, width1.0514622 m, depth0.04 m, redFF0000. CustomPart metadata matches actual mesh bounds. Schema was verified from existing local .napart assets and the game's Builder_Camera.LoadCustomPart implementation. SHA-256 aad3081c5c7ff696c35ccdf8eabc7ae697b400d58d7f00d0c41f82bd893af228.
+
+`validate.py` passes exact preservation, recenter translation, cylinder axes, post footprint and burial, three-level connectivity, continuous structure avoidance, anchor/nose clearances, group references, and closed-star geometry/metadata checks. `render.py -- ship` and `render.py -- star` render actual XML; manifests match final digests. Inspected overall centered assembly, railing close-up and star thumbnail. Three mod turret meshes are unavailable offline but their XML remains unchanged. No game runtime load test was performed.
+
+Use `deliver.py` after checking live V8 digest; it installs unique V9 in ShipSaves and the star folder in CustomParts, leaves V8 intact, writes a backup and a combined archive. Verified locations and digests are in `delivery.json`.
+
+Windows shell: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe, login false. Python: C:\Users\11596\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe; PYTHONPATH D:\GPT\2026-10-28\navalart-na-3000-vanguard-napoli-prussia\work\pylibs. Remove PYTHONPATH before Blender4.1.1.
