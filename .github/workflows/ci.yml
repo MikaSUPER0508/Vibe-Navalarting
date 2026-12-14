@@ -84,6 +84,9 @@ jobs:
       - name: Check the version chain integrity
         run: navalart history --check
 
+      - name: Summarise a version diff
+        run: navalart version-diff schlieffen --from schlieffen_v52 --to schlieffen_v53
+
       - name: Game section degrades without an install
         run: python -c "import navalart; report = navalart.game.info(); print(report['passed']); assert report['passed'] is False"
 

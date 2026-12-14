@@ -27,11 +27,14 @@ pytest              # 离线用例，应全绿
 - `navalart summary FILE` — 陌生存档快速定向
 - `navalart verify FILE|DIR` — 一锤定音验收闸门（结构+701 朝向/体积/上下顺序+件数上限）
 - `navalart verify --check-seams --check-livery --check-cables` — 追加接缝/涂装物理/缆线校验
-- `navalart loft OBJ OUT [--mode 701|1669|both]` — OBJ 切站放样（`--layers N` 分层、`--method adaptive` 自适应）
+- `navalart loft OBJ OUT [--mode 701|1669|both]` — OBJ 切站放样
+  （`--layers N` 分层、`--method adaptive` 自适应、`--method feature` 特征线层位）
 - `navalart batch verify PATH... [--workers N]` / `navalart batch loft SRC OUT` — 并行批量验收/放样
 - `navalart history [--ship NAME]` — 同舰迭代版本链；`navalart new-case SHIP VERSION` 创建下一版
 - `navalart history --check` — 版本链完整性检查
 - `navalart acceptance CANDIDATE [--game-tested NOTE]` — 验收记录（离线 + 游戏内待测清单）
+- `navalart acceptance ... --evidence FILE` — 游戏内实测证据（截图/日志）复制进记录并记 SHA-256
+- `navalart version-diff SHIP [--from A --to B]` — 相邻版本差异摘要（`--saves` 比存档）
 - `navalart parts --search 船体` / `navalart part 1669` — 查 667 条原版构件索引
 - `navalart game info` — 定位本机游戏（未装游戏不报错）
 - `navalart render FILE --out DIR` — 用 Blender 渲染 0/701 几何；**人类监督操作时的刚需**

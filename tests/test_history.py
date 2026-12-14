@@ -82,3 +82,34 @@ def test_new_case_refuses_existing_directory(tmp_path):
     (tmp_path / "work" / "alaska_v40").mkdir(parents=True)
     with pytest.raises(FileExistsError):
         history.new_case("alaska", 40, base_dir=tmp_path)
+
+
+def test_diff_versions_reports_changes(tmp_path):
+    work = tmp_path / "work"
+    before = work / "alaska_v39"
+    after = work / "alaska_v40"
+    before.mkdir(parents=True)
+    after.mkdir()
+    (before / "build.py").write_text("x = 1\n", encoding="utf-8")
+    (after / "build.py").write_text("x = 2\ny = 3\n", encoding="utf-8")
+    (before / "old_only.md").write_text("old\n", encoding="utf-8")
+    (after / "new_only.md").write_text("new\n", encoding="utf-8")
+
+    report = history.diff_versions("alaska", base_dir=tmp_path, roots=["work"])
+    assert (report["from"], report["to"]) == ("alaska_v39", "alaska_v40")
+    assert report["added"] == ["new_only.md"]
+    assert report["removed"] == ["old_only.md"]
+    assert report["changed"] == ["build.py"]
+    assert report["line_changes"]["build.py"]["removed_lines"] == 1
+    assert "alaska_v39 → alaska_v40" in history.render_diff_markdown(report)
+
+
+def test_diff_versions_supports_explicit_names(tmp_path):
+    work = tmp_path / "work"
+    for name in ("alaska_v2", "alaska_v10", "alaska_v39"):
+        (work / name).mkdir(parents=True)
+    report = history.diff_versions(
+        "alaska", from_name="alaska_v2", to_name="alaska_v10",
+        base_dir=tmp_path, roots=["work"],
+    )
+    assert (report["from"], report["to"]) == ("alaska_v2", "alaska_v10")

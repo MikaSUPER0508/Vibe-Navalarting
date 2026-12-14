@@ -83,7 +83,20 @@ def _half_width_at(points, y, fallback):
     return max(abs(min_x), abs(max_x))
 
 
-def section_at(vertices, triangles, z, epsilon=1e-6, layers=1):
+def _hull_outline(points, tolerance):
+    """截面凸包经 Douglas-Peucker 简化后的顶点列表（特征点）。"""
+    try:
+        from shapely.geometry import MultiPoint
+    except ImportError:  # pragma: no cover
+        return None
+    hull = MultiPoint([(float(p[0]), float(p[1])) for p in points]).convex_hull
+    if hull.geom_type == "Polygon":
+        simplified = hull.simplify(tolerance, preserve_topology=True)
+        return [[float(x), float(y)] for x, y in simplified.exterior.coords]
+    return None
+
+
+def section_at(vertices, triangles, z, epsilon=1e-6, layers=1, levels=None):
     """在给定 z 求截面；无交点或截面退化时返回 None。
 
     ``layers`` 为竖直分层数：每层给出顶部/底部半宽（梯形），层数越多越贴近曲面。
@@ -98,15 +111,21 @@ def section_at(vertices, triangles, z, epsilon=1e-6, layers=1):
     height = y_max - y_min
     if height <= epsilon:
         return None
-    layers = max(1, int(layers))
-    levels = np.linspace(y_max, y_min, layers + 1)
+    overall = float(np.abs(grid[:, 0]).max())
+    if levels is None:
+        layers = max(1, int(layers))
+        levels = np.linspace(y_max, y_min, layers + 1)
+    else:
+        levels = np.asarray(sorted(levels, reverse=True), dtype=float)
+        layers = len(levels) - 1
+        if layers < 1:
+            return None
     # 先用带状点做兜底，再让凸包求交给出精确半宽
     band = height * BAND_RATIO
     fallback_top = float(np.abs(grid[grid[:, 1] >= y_max - band][:, 0]).max())
     fallback_bottom = float(np.abs(grid[grid[:, 1] <= y_min + band][:, 0]).max())
-    overall = float(np.abs(grid[:, 0]).max())
     fallback = max(fallback_top, fallback_bottom)
-    if layers == 1:
+    if levels is None and layers == 1:
         # 单层：沿用带内最大宽度（历史行为，作快速近似）
         widths = [fallback_top, fallback_bottom]
     else:
@@ -147,7 +166,9 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
 
     ``method="uniform"``：在内部均匀取 ``stations`` 站；
     ``method="adaptive"``：按截面偏差（梯形四参数对线性插值的最大偏差）递归细分，
-    ``stations`` 为最大站数，``tolerance`` 为容差（米）。
+    ``stations`` 为最大站数，``tolerance`` 为容差（米）；
+    ``method="feature"``：先抽取各站截面凸包经 Douglas-Peucker（``tolerance``）简化后的
+    特征点，合并为全局水平层位，再用这些真实特征高度分层（层位对齐龙骨/舭折/甲板边等）。
     """
     import numpy as np
 
@@ -198,8 +219,38 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
                 refine(mid, right)
 
         refine(start, end)
+    elif method == "feature":
+        z_values = np.linspace(z_start, z_end, int(stations) + 2)[1:-1]
+        sampled = []
+        for z in z_values:
+            points = _slice_points(vertices, triangles, float(z))
+            if not points:
+                continue
+            grid = np.asarray(points, dtype=float)
+            outline = _hull_outline(grid, tolerance)
+            if outline is None:
+                outline = [[0.0, float(grid[:, 1].min())], [0.0, float(grid[:, 1].max())]]
+            ys = [float(p[1]) for p in outline]
+            sampled.append((float(z), min(ys), max(ys), ys))
+        if len(sampled) < 2:
+            raise ValueError("feature 切站不足两站")
+        all_levels = []
+        for _, _, _, ys in sampled:
+            all_levels.extend(ys)
+        merged = []
+        gap = max(1e-6, float(tolerance) * 0.5)
+        for y in sorted(set(round(v, 6) for v in all_levels), reverse=True):
+            if not merged or merged[-1] - y > gap:
+                merged.append(y)
+        if len(merged) < 2:
+            merged = [max(item[2] for item in sampled), min(item[1] for item in sampled)]
+        sections = []
+        for z, _, _, _ in sampled:
+            section = section_at(vertices, triangles, z, epsilon, levels=merged)
+            if section is not None:
+                sections.append(section)
     else:
-        raise ValueError("method 必须是 uniform 或 adaptive")
+        raise ValueError("method 必须是 uniform、adaptive 或 feature")
 
     sections.sort(key=lambda s: s["z"], reverse=True)
     if len(sections) < 2:

@@ -6,7 +6,9 @@
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
+import shutil
 from pathlib import Path
 
 GAME_CHECKS = (
@@ -27,7 +29,7 @@ DEFAULT_CHECKS = {
 
 def acceptance(candidate, base=None, out_dir=None, max_parts=None,
                game_tested=None, note="", forward=(0.0, 0.0, 1.0),
-               checks=None) -> dict:
+               checks=None, evidence=()) -> dict:
     """生成验收记录。返回报告 dict（同时写文件）。"""
     from . import verify
     from . import __version__ as _version
@@ -47,6 +49,23 @@ def acceptance(candidate, base=None, out_dir=None, max_parts=None,
             compare_report = {"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]}
 
     passed = bool(offline.get("passed")) and (compare_report is None or bool(compare_report.get("passed")))
+    target_dir = Path(out_dir) if out_dir else Path(candidate).resolve().parent / "acceptance"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    evidence_records = []
+    evidence_dir = target_dir / "evidence"
+    for raw in evidence:
+        source = Path(raw)
+        if not source.is_file():
+            evidence_records.append({"source": str(source), "error": "文件不存在"})
+            continue
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        destination = evidence_dir / source.name
+        shutil.copy2(source, destination)
+        digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+        evidence_records.append({
+            "source": str(source), "copied_to": str(destination),
+            "sha256": digest, "size": destination.stat().st_size,
+        })
     generated = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     record = {
         "passed": passed,
@@ -65,11 +84,10 @@ def acceptance(candidate, base=None, out_dir=None, max_parts=None,
              "confirmed_at": generated if game_tested else None}
             for name in GAME_CHECKS
         ],
+        "evidence": evidence_records,
         "note": note,
     }
 
-    target_dir = Path(out_dir) if out_dir else Path(candidate).resolve().parent / "acceptance"
-    target_dir.mkdir(parents=True, exist_ok=True)
     json_path = target_dir / "acceptance.json"
     md_path = target_dir / "acceptance.md"
     json_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -110,6 +128,15 @@ def render_markdown(record: dict) -> str:
               f"- game_runtime_test: `{str(record.get('game_runtime_test')).lower()}`"]
     if record.get("game_test_note"):
         lines.append(f"- 实测记录：{record['game_test_note']}")
+    if record.get("evidence"):
+        lines.append("")
+        lines.append("### 实测证据")
+        for item in record["evidence"]:
+            if item.get("error"):
+                lines.append(f"- `{item['source']}`：{item['error']}")
+            else:
+                lines.append(f"- `{Path(item['copied_to']).name}` sha256=`{item['sha256'][:16]}…` "
+                             f"({item['size']} B) ← `{item['source']}`")
     lines.append("")
     for item in record.get("game_checks", []):
         mark = "x" if item.get("status") == "human-confirmed" else " "

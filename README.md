@@ -65,6 +65,7 @@ navalart loft hull.obj hull.na --stations 12                   # OBJ 切站放�
 navalart history --ship schlieffen                             # 迭代版本链
 navalart batch verify work/ --workers 4                        # 批量验收
 navalart acceptance hull.na                                    # 验收记录（离线+游戏内待测清单）
+navalart version-diff schlieffen --markdown diff.md            # 相邻版本差异摘要
 navalart sample --out scratch.na           # 取一份样例试验
 ```
 

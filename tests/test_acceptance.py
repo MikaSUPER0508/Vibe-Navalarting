@@ -34,6 +34,22 @@ def test_acceptance_records_human_game_test(tmp_path):
     assert all(item["status"] == "human-confirmed" for item in record["game_checks"])
 
 
+def test_acceptance_collects_evidence(tmp_path):
+    import hashlib
+    import navalart
+
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(b"fake-png-bytes")
+    record = acceptance.acceptance(
+        str(navalart._sample_file("seam701")), out_dir=tmp_path / "acc",
+        evidence=[str(shot)],
+    )
+    item = record["evidence"][0]
+    assert item["sha256"] == hashlib.sha256(b"fake-png-bytes").hexdigest()
+    assert (tmp_path / "acc" / "evidence" / "shot.png").is_file()
+    assert "shot.png" in (tmp_path / "acc" / "acceptance.md").read_text(encoding="utf-8")
+
+
 def test_acceptance_fails_with_max_parts(tmp_path):
     import navalart
 

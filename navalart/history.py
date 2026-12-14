@@ -14,6 +14,8 @@ Agent 必须先知道「哪一版是当前基线、上一版记录了什么」�
 from __future__ import annotations
 
 import datetime as _dt
+import difflib
+import hashlib
 import re
 import shutil
 from pathlib import Path
@@ -220,3 +222,143 @@ def check(base_dir=None, roots=None) -> dict:
             warnings.append(f"{ship} 最新版 {latest_name} 缺少 STATE.md")
     return {"passed": not errors, "errors": errors, "warnings": warnings,
             "checked": len(entries)}
+
+
+TEXT_SUFFIXES = {".md", ".py", ".txt", ".json", ".csv", ".yml", ".yaml",
+                 ".toml", ".ps1", ".cfg", ".ini"}
+
+
+def _file_map(case_dir: Path) -> dict:
+    files = {}
+    for path in case_dir.rglob("*"):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(case_dir).as_posix()
+        parts = relative.split("/")
+        if any(part in {"__pycache__", ".venv", "deps", "_deps", "cached_deps",
+                        "analysis_deps", "node_modules", "site-packages"} for part in parts):
+            continue
+        if path.suffix.lower() in {".pyc", ".pyo"}:
+            continue
+        files[relative] = path
+    return files
+
+
+def _is_text(relative: str) -> bool:
+    return Path(relative).suffix.lower() in TEXT_SUFFIXES
+
+
+def _line_changes(before: Path, after: Path) -> dict:
+    before_lines = before.read_text(encoding="utf-8", errors="replace").splitlines()
+    after_lines = after.read_text(encoding="utf-8", errors="replace").splitlines()
+    added = removed = 0
+    for line in difflib.unified_diff(before_lines, after_lines, lineterm="", n=0):
+        if line.startswith("+") and not line.startswith("+++"):
+            added += 1
+        elif line.startswith("-") and not line.startswith("---"):
+            removed += 1
+    return {"added_lines": added, "removed_lines": removed}
+
+
+def diff_versions(ship=None, from_name=None, to_name=None, base_dir=None,
+                  roots=None, include_saves=False) -> dict:
+    """相邻（或指定）两个版本目录的差异摘要；可选比较同名 .na 存档。"""
+    base = Path(base_dir) if base_dir else Path(__file__).resolve().parents[1]
+    roots = roots or ["work", "."]
+    ships = scan(roots=roots, base_dir=base)
+    versions = None
+    if ship:
+        for item in ships:
+            if item["ship"] == ship.lower():
+                versions = item["versions"]
+                break
+        if not versions:
+            raise ValueError(f"找不到船的版本链: {ship}")
+    else:
+        all_versions = [v for item in ships for v in item["versions"]]
+        versions = all_versions
+
+    if from_name and to_name:
+        by_name = {v["name"]: v for item in ships for v in item["versions"]}
+        if from_name not in by_name or to_name not in by_name:
+            raise ValueError("--from/--to 必须同时存在于版本链中")
+        before_name, after_name = from_name, to_name
+    else:
+        if len(versions) < 2:
+            raise ValueError("版本不足两个，无法比较相邻版本")
+        before_name, after_name = versions[-2]["name"], versions[-1]["name"]
+
+    lookup = {v["name"]: v for item in ships for v in item["versions"]}
+    before_entry, after_entry = lookup[before_name], lookup[after_name]
+    before_dir, after_dir = base / before_entry["path"], base / after_entry["path"]
+    files_a, files_b = _file_map(before_dir), _file_map(after_dir)
+    added = sorted(name for name in set(files_b) - set(files_a) if _is_text(name))
+    removed = sorted(name for name in set(files_a) - set(files_b) if _is_text(name))
+    changed = sorted(
+        name for name in set(files_a) & set(files_b)
+        if _is_text(name)
+        if hashlib.sha256(files_a[name].read_bytes()).digest()
+        != hashlib.sha256(files_b[name].read_bytes()).digest()
+    )
+    line_changes = {}
+    for name in changed:
+        if Path(name).suffix.lower() in TEXT_SUFFIXES:
+            line_changes[name] = _line_changes(files_a[name], files_b[name])
+    compares = []
+    if include_saves:
+        for name in sorted(n for n in set(files_a) & set(files_b) if n.lower().endswith(".na")):
+            try:
+                import navalart
+
+                result = navalart.compare(files_a[name], files_b[name])
+                compares.append({"file": name, "passed": result.get("passed"),
+                                 "added_ids": result.get("added_ids", [])[:10],
+                                 "removed_ids": result.get("removed_ids", [])[:10],
+                                 "errors": result.get("errors", [])[:5]})
+            except Exception as exc:  # noqa: BLE001
+                compares.append({"file": name, "passed": False,
+                                 "errors": [f"{type(exc).__name__}: {exc}"]})
+    return {
+        "passed": True,
+        "ship": after_entry["ship"],
+        "from": before_name,
+        "to": after_name,
+        "from_path": before_entry["path"],
+        "to_path": after_entry["path"],
+        "state_titles": {"from": before_entry.get("state_title"),
+                         "to": after_entry.get("state_title")},
+        "added": added,
+        "removed": removed,
+        "changed": changed,
+        "line_changes": line_changes,
+        "compares": compares,
+        "totals": {"added": len(added), "removed": len(removed), "changed": len(changed)},
+        "game_runtime_test": False,
+    }
+
+
+def render_diff_markdown(report: dict) -> str:
+    lines = [
+        f"# 版本差异 · {report['ship']}  {report['from']} → {report['to']}",
+        "",
+        f"- 源目录：`{report['from_path']}`",
+        f"- 目标目录：`{report['to_path']}`",
+        f"- 标题：{report['state_titles'].get('from')} → {report['state_titles'].get('to')}",
+        f"- 文件变化：新增 {report['totals']['added']} / 删除 {report['totals']['removed']}"
+        f" / 修改 {report['totals']['changed']}",
+        "",
+    ]
+    for title, key in (("新增文件", "added"), ("删除文件", "removed"), ("修改文件", "changed")):
+        if report[key]:
+            lines += [f"## {title}", ""] + [f"- `{name}`" for name in report[key]] + [""]
+    if report["line_changes"]:
+        lines += ["## 文本行变化", "", "| 文件 | +行 | -行 |", "|---|---:|---:|"]
+        for name, stat in report["line_changes"].items():
+            lines.append(f"| `{name}` | {stat['added_lines']} | {stat['removed_lines']} |")
+        lines.append("")
+    if report["compares"]:
+        lines += ["## 存档比较", ""]
+        for item in report["compares"]:
+            lines.append(f"- `{item['file']}`: passed={item['passed']} errors={item.get('errors')}")
+        lines.append("")
+    return "\n".join(lines)

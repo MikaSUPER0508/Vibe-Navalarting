@@ -60,6 +60,9 @@ python examples/build_demo_ship.py demo.na
 navalart verify demo.na                       # 一锤定音：默认必跑
 navalart verify demo.na --check-seams --check-livery --check-cables   # 硬性约定全开
 navalart acceptance demo.na --out acceptance/                        # 验收记录（离线 + 游戏内待测清单）
+# 人类实测后记录结论并附证据（截图/日志会被复制进 evidence/ 并记 SHA-256）：
+navalart acceptance demo.na --out acceptance/ --game-tested "加载/海试正常" `
+  --evidence shots/side.png --evidence logs/game.log
 navalart audit demo.na                        # 结构审计
 navalart compare 底稿.na demo.na --max-parts N --max-added N
 navalart render demo.na --out previews        # Blender 渲染（人类监督时刚需）
@@ -72,13 +75,15 @@ navalart render demo.na --out previews        # Blender 渲染（人类监督时
 
 ```powershell
 python examples/build_demo_ship.py demo.na       # 手写例子
-navalart loft hull.obj hull.na --stations 12 --layers 8 --method adaptive   # 高精度：分层+自适应
+navalart loft hull.obj hull.na --stations 12 --layers 8 --method feature   # 高精度：特征线层位+分层
 navalart loft hull.obj hull1669.na --mode 1669   # OBJ 切站 → 一个 1669 自由船体
 ```
 
 `loft` 按 Z 切站；每站用截面凸包在多个 y 层位求半宽，逐层生成 701（梯形分层近似），
 层数越多越贴近曲面（实测圆柱截面：2 层误差约 36%，8 层约 6%，16 层约 3.5%）。
-`--method adaptive` 在截面突变处自动加站。高精度船型仍需在案例目录里做特征线拟合。
+`--method adaptive` 在截面突变处自动加站；`--method feature` 先抽取截面凸包经
+Douglas-Peucker 简化后的特征点，合并为全局层位（对齐龙骨/舭折/甲板边等真实高度）再分层。
+高精度船型仍需在案例目录里做特征线拟合。
 1669 生成器只做过离线审计，未在游戏内加载验证。
 
 验收以**最终文件回读**为准，不以建模时的中间结果为准。离线结论只说明结构、
@@ -123,3 +128,4 @@ navalart new-case schlieffen 54 --note "下一轮要求" --from work/schlieffen_
 新目录自带 `STATE.md` 模板；流程与命名见 [docs/iteration-guide.md](docs/iteration-guide.md)。
 批量迭代用 `navalart batch verify work/<ship>_v*` 并行过检。
 版本链完整性用 `navalart history --check` 检查（CI 默认开启）。
+相邻版本差异：`navalart version-diff schlieffen --markdown diff.md`

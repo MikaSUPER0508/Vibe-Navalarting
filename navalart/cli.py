@@ -15,6 +15,7 @@
     navalart history [--ship NAME]        # 查看同舰迭代版本链
     navalart new-case SHIP VERSION        # 创建下一版迭代目录与 STATE.md
     navalart acceptance CANDIDATE         # 生成验收记录（离线结果 + 游戏内待测清单）
+    navalart version-diff SHIP            # 相邻版本差异摘要
     navalart game info                    # 定位游戏核心文件（可选）
     navalart render FILE --out DIR        # Blender 离线渲染 0/701 几何（可选）
     navalart sim ap …                     # 装甲/穿深公式复算（离线）
@@ -61,6 +62,9 @@ USAGE = """navalart - NavalArt 存档离线工具
                        [--work-root work]
   navalart acceptance CANDIDATE [--base BASE] [--out DIR] [--max-parts N]
                        [--game-tested NOTE] [--note TEXT]
+                       [--evidence FILE ...]
+  navalart version-diff SHIP [--from NAME] [--to NAME] [--saves]
+                       [--out REPORT.json] [--markdown REPORT.md]
   navalart game info [--install PATH] [--hash]
   navalart render FILE --out DIR [--views-json FILE] [--prefix NAME]
                    [--save-blend] [--blender PATH]
@@ -233,7 +237,7 @@ def _loft(rest: list[str]) -> int:
     parser.add_argument("--color", default="717C83")
     parser.add_argument("--armor", type=float, default=20)
     parser.add_argument("--gloss", type=float, default=0)
-    parser.add_argument("--method", choices=["uniform", "adaptive"], default="uniform")
+    parser.add_argument("--method", choices=["uniform", "adaptive", "feature"], default="uniform")
     parser.add_argument("--tolerance", type=float, default=0.02)
     parser.add_argument("--layers", type=int, default=1,
                         help="竖直分层数（多层 701 逼近曲面）")
@@ -278,7 +282,7 @@ def _batch(rest: list[str]) -> int:
     loft_parser.add_argument("--pattern", default="*.obj")
     loft_parser.add_argument("--stations", type=int, default=12)
     loft_parser.add_argument("--mode", choices=["701", "1669", "both"], default="701")
-    loft_parser.add_argument("--method", choices=["uniform", "adaptive"], default="uniform")
+    loft_parser.add_argument("--method", choices=["uniform", "adaptive", "feature"], default="uniform")
     loft_parser.add_argument("--tolerance", type=float, default=0.02)
     loft_parser.add_argument("--layers", type=int, default=1)
     loft_parser.add_argument("--scale", type=float, default=1.0)
@@ -360,11 +364,14 @@ def _acceptance(rest: list[str]) -> int:
     parser.add_argument("--max-parts", type=int)
     parser.add_argument("--game-tested", help="人类在游戏内实测后的结论记录")
     parser.add_argument("--note", default="")
+    parser.add_argument("--evidence", action="append", default=[],
+                        help="游戏内实测证据（截图/日志等），复制进 acceptance/evidence 并记哈希")
     args = parser.parse_args(rest)
     try:
         record = navalart.acceptance.acceptance(
             args.candidate, base=args.base, out_dir=args.out,
             max_parts=args.max_parts, game_tested=args.game_tested, note=args.note,
+            evidence=args.evidence,
         )
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
@@ -375,6 +382,35 @@ def _acceptance(rest: list[str]) -> int:
                        "compare", "game_runtime_test", "game_test_note", "files")},
                      ensure_ascii=False, indent=2))
     return 0 if record.get("passed") else 1
+
+
+def _version_diff(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart version-diff")
+    parser.add_argument("ship", nargs="?")
+    parser.add_argument("--from", dest="from_name")
+    parser.add_argument("--to", dest="to_name")
+    parser.add_argument("--saves", action="store_true", help="比较两侧同名 .na 存档")
+    parser.add_argument("--out")
+    parser.add_argument("--markdown")
+    args = parser.parse_args(rest)
+    try:
+        report = navalart.history.diff_versions(
+            args.ship, from_name=args.from_name, to_name=args.to_name,
+            include_saves=args.saves,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
+                         ensure_ascii=False, indent=2))
+        return 1
+    if args.markdown:
+        Path(args.markdown).write_text(navalart.history.render_diff_markdown(report), encoding="utf-8")
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0
 
 
 def _render(rest: list[str]) -> int:
@@ -499,6 +535,8 @@ def main(argv=None) -> int:
         return _new_case(rest)
     if command == "acceptance":
         return _acceptance(rest)
+    if command == "version-diff":
+        return _version_diff(rest)
     if command == "render":
         return _render(rest)
     if command == "sim":

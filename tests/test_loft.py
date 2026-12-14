@@ -177,3 +177,29 @@ def test_more_layers_approximate_circle_better(tmp_path):
 
     assert area_error(2) > area_error(8) > area_error(16)
     assert area_error(16) < 0.05
+
+
+def test_feature_method_extracts_hull_feature_levels(tmp_path):
+    import math
+
+    radius, sides, length = 2.0, 16, 10.0
+    lines = []
+    for z in (0.0, length):
+        for i in range(sides):
+            angle = 2 * math.pi * i / sides
+            lines.append(f"v {radius * math.cos(angle):.6f} {radius * math.sin(angle):.6f} {z}")
+    for i in range(sides):
+        j = (i + 1) % sides
+        lines += [f"f {i + 1} {j + 1} {sides + j + 1}", f"f {i + 1} {sides + j + 1} {sides + i + 1}"]
+    obj = tmp_path / "cylinder.obj"
+    obj.write_text("\n".join(lines), encoding="ascii")
+
+    sections = loft.slice_sections(obj, stations=5, method="feature", tolerance=0.02)
+    assert len(sections) == 5
+    # 16 边形圆柱：特征层位多于均匀 2 层，且都来自真实 hull 顶点高度
+    assert len(sections[2]["bands"]) >= 4
+    out = tmp_path / "feature.na"
+    report = loft.build_from_obj(obj, out, stations=5, method="feature",
+                                 tolerance=0.02, mode="701", layers=1)
+    assert report["passed"] is True, report.get("errors")
+    assert report["type_counts"] == {"701": (5 - 1) * len(sections[2]["bands"])}

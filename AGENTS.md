@@ -40,13 +40,14 @@ pytest                      # 离线用例，应当全绿
 | `navalart summary FILE` | 陌生存档快速定向：件数、类型分布、编组、警告（失败也返回 JSON） |
 | `navalart verify FILE\|DIR ...` | **一锤定音**：结构 + 701 朝向/体积/上下顺序 + 件数上限；目录可批量 |
 | `navalart verify --check-seams --check-livery --check-cables` | 追加：0.001 m 接缝吸附、涂装物理、251 缆线校验 |
-| `navalart loft OBJ OUT [--mode 701\|1669\|both]` | OBJ 切站放样（701 / 1669） |
+| `navalart loft OBJ OUT [--mode 701\|1669\|both]` | OBJ 切站放样；`--method feature` 特征线层位、`--layers N` 分层 |
 | `navalart batch verify PATH... [--workers N]` | 并行批量验收多存档，汇总报告 |
 | `navalart batch loft SRC OUT [--workers N]` | 并行批量放样多 OBJ |
 | `navalart history [--ship NAME]` | 查看同舰迭代版本链（含 STATE.md 标题） |
 | `navalart history --check` | 版本链完整性检查（命名错误判失败，重名/缺 STATE.md 记警告） |
 | `navalart new-case SHIP VERSION [--from DIR]` | 创建下一版目录 + STATE.md 模板，可复制上一版脚本 |
-| `navalart acceptance CANDIDATE [--base BASE]` | 生成验收记录 `acceptance.json/md`；`--game-tested NOTE` 记录人类实测 |
+| `navalart acceptance CANDIDATE [--base BASE]` | 生成验收记录 `acceptance.json/md`；`--game-tested NOTE` 记录人类实测，`--evidence FILE` 附证据 |
+| `navalart version-diff SHIP [--from A --to B]` | 相邻版本差异摘要（文件增删改/行变化，`--saves` 比较同名存档） |
 | `navalart parts --search 船体` | 查原版构件索引（667 条：664 原版件 + 3 隐藏兼容件） |
 | `navalart part 1669` | 取单个构件详情；不存在时退出码 3 |
 | `navalart game info [--hash]` | 定位本机游戏、读 buildid 与核心文件（未装游戏不报错） |
