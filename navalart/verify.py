@@ -141,22 +141,36 @@ def _world_ordering(vertices, min_cos=DEFAULT_WORLD_UP_MIN_COS) -> dict:
             "cos_up": min(cosines), "reason": None}
 
 
-def _seam_report(parts_701, geometry, tolerance, band) -> dict:
-    """701 跨件顶点空间近邻：容差内算重合，容差外但仍在近邻带内算疑似未吸附接缝。"""
+def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0) -> dict:
+    """跨件接缝检查：顶点-顶点 + 顶点-三角面（覆盖 T 型接缝）。
+
+    支持 0 / 701（1669 无法用 native_geometry 取网格，会记入 unsupported）。
+    距离分类：≤ tolerance 算重合；≤ allow_gap 算刻意预留缝隙；
+    其余 ≤ band 算疑似未吸附接缝（判失败）。
+    """
     import numpy as np
 
-    cells: dict[tuple, list] = {}
-    for index, part in enumerate(parts_701):
+    parts = [part for part in parts_701 if part.get("id") in ("0", "701")]
+    unsupported = sorted({part.get("id") for part in parts_701 if part.get("id") not in ("0", "701")})
+    meshes = []
+    for index, part in enumerate(parts):
         try:
-            vertices, _ = geometry.mesh(part)
+            vertices, faces = geometry.mesh(part)
         except ValueError:
             continue
+        meshes.append((index, int(part.get("instanceId")), np.asarray(vertices, dtype=float),
+                       np.asarray(faces, dtype=int)))
+
+    # ---------- 顶点-顶点 ----------
+    cells: dict[tuple, list] = {}
+    for index, _, vertices, _ in meshes:
         for vertex_index, point in enumerate(vertices):
             key = tuple(np.floor(np.asarray(point) / band).astype(int))
             cells.setdefault(key, []).append((index, vertex_index, np.asarray(point, dtype=float)))
 
     offsets = [(dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)]
     coincident = 0
+    intentional = 0
     near_miss = []
     seen = set()
     for key, bucket in cells.items():
@@ -175,22 +189,121 @@ def _seam_report(parts_701, geometry, tolerance, band) -> dict:
                     distance = float(np.linalg.norm(pa - pb))
                     if distance <= tolerance:
                         coincident += 1
+                    elif distance <= allow_gap:
+                        intentional += 1
                     elif distance <= band:
                         near_miss.append({
-                            "part_a": int(parts_701[pi].get("instanceId")),
+                            "kind": "vertex-vertex",
+                            "part_a": int(parts[pi].get("instanceId")),
                             "vertex_a": vi,
-                            "part_b": int(parts_701[pj].get("instanceId")),
+                            "part_b": int(parts[pj].get("instanceId")),
                             "vertex_b": vj,
                             "distance_m": round(distance, 6),
                         })
+
+    # ---------- 顶点-三角面（T 型接缝） ----------
+    # 网格尺寸必须按模型尺度自适应：用带宽容差当格子会在 3 米零件上产生百万级格子
+    all_points = np.vstack([vertices for _, _, vertices, _ in meshes]) if meshes else None
+    if all_points is not None and len(all_points):
+        extent = float((all_points.max(axis=0) - all_points.min(axis=0)).max())
+    else:
+        extent = 1.0
+    grid = max(float(band), extent / 64.0, 0.1)
+    triangle_cells: dict[tuple, list] = {}
+    triangles = []
+    for index, _, vertices, faces in meshes:
+        world_tris = vertices[faces]  # (n, 3, 3)
+        base = len(triangles)
+        triangles.extend((index, tri) for tri in world_tris)
+        for offset, tri in enumerate(world_tris):
+            low = np.floor((tri.min(axis=0) - band) / grid).astype(int)
+            high = np.floor((tri.max(axis=0) + band) / grid).astype(int)
+            for ix in range(low[0], high[0] + 1):
+                for iy in range(low[1], high[1] + 1):
+                    for iz in range(low[2], high[2] + 1):
+                        triangle_cells.setdefault((ix, iy, iz), []).append(base + offset)
+
+    surface_coincident = 0
+    for index, instance_id, vertices, _ in meshes:
+        for vertex_index, point in enumerate(vertices):
+            key = tuple(np.floor(np.asarray(point) / grid).astype(int))
+            candidate_ids = triangle_cells.get(key)
+            if not candidate_ids:
+                continue
+            candidate_points = [triangles[t] for t in candidate_ids if triangles[t][0] != index]
+            if not candidate_points:
+                continue
+            distances = _point_triangle_distances(
+                np.asarray(point, dtype=float),
+                np.asarray([tri for _, tri in candidate_points], dtype=float),
+            )
+            distance = float(distances.min())
+            if distance <= tolerance:
+                surface_coincident += 1
+            elif distance <= allow_gap:
+                intentional += 1
+            elif distance <= band:
+                near_miss.append({
+                    "kind": "vertex-surface",
+                    "part_a": instance_id,
+                    "vertex_a": vertex_index,
+                    "distance_m": round(distance, 6),
+                })
     return {
         "enabled": True,
         "tolerance_m": tolerance,
         "band_m": band,
+        "allow_gap_m": allow_gap,
         "coincident_pairs": coincident,
+        "surface_coincident_pairs": surface_coincident,
+        "intentional_gap_pairs": intentional,
         "near_miss_pairs": len(near_miss),
         "samples": near_miss[:20],
+        "checked_parts": len(meshes),
+        "unsupported_types": unsupported,
     }
+
+
+def _segment_distances(point, starts, ends):
+    import numpy as np
+
+    direction = ends - starts
+    denominator = np.maximum(np.einsum("ij,ij->i", direction, direction), 1e-20)
+    t = np.clip(np.einsum("ij,ij->i", point - starts, direction) / denominator, 0.0, 1.0)
+    closest = starts + direction * t[:, None]
+    return np.linalg.norm(closest - point, axis=1)
+
+
+def _point_triangle_distances(point, triangles):
+    """向量化的点到三角面距离（距离超出三角形时退化为到三条边的最小距离）。"""
+    import numpy as np
+
+    a, b, c = triangles[:, 0], triangles[:, 1], triangles[:, 2]
+    normal = np.cross(b - a, c - a)
+    normal_sq = np.maximum(np.einsum("ij,ij->i", normal, normal), 1e-20)
+    w = point - a
+    plane_projection = np.einsum("ij,ij->i", w, normal)
+    plane_distance = np.abs(plane_projection) / np.sqrt(normal_sq)
+    projected = point - normal * (plane_projection / normal_sq)[:, None]
+
+    v0, v1 = b - a, c - a
+    v2 = projected - a
+    d00 = np.einsum("ij,ij->i", v0, v0)
+    d01 = np.einsum("ij,ij->i", v0, v1)
+    d11 = np.einsum("ij,ij->i", v1, v1)
+    d20 = np.einsum("ij,ij->i", v2, v0)
+    d21 = np.einsum("ij,ij->i", v2, v1)
+    denominator = d00 * d11 - d01 * d01
+    denominator = np.where(np.abs(denominator) < 1e-20, 1e-20, denominator)
+    v = (d11 * d20 - d01 * d21) / denominator
+    wb = (d00 * d21 - d01 * d20) / denominator
+    u = 1.0 - v - wb
+    inside = (u >= -1e-9) & (v >= -1e-9) & (wb >= -1e-9)
+    edge = np.minimum(
+        np.minimum(_segment_distances(point, a, b), _segment_distances(point, b, c)),
+        _segment_distances(point, c, a),
+    )
+    return np.where(inside, plane_distance, edge)
 
 
 def _geometry_parts(parts, geometry):
@@ -263,7 +376,7 @@ def _anchor_chain_report(parts, geometry, min_group, max_size, stock_chain_ids) 
 
 def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
                 check_seams=False, seam_tolerance=DEFAULT_SEAM_TOLERANCE,
-                seam_band=DEFAULT_SEAM_BAND,
+                seam_band=DEFAULT_SEAM_BAND, seam_allow_gap=0.0,
                 check_livery=False, livery_max_thickness=DEFAULT_LIVERY_MAX_THICKNESS,
                 livery_max_size=DEFAULT_LIVERY_MAX_SIZE,
                 check_cables=False, cable_max_diameter=DEFAULT_CABLE_MAX_DIAMETER,
@@ -313,10 +426,14 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
     }
 
     if check_seams:
-        seams = _seam_report(parts_701, geometry, seam_tolerance, seam_band)
+        seams = _seam_report(list(model.parts.values()), geometry, seam_tolerance,
+                             seam_band, allow_gap=seam_allow_gap)
         checks["seams"] = seams
         if seams["near_miss_pairs"]:
-            errors.append(f"701 跨件疑似未吸附接缝 {seams['near_miss_pairs']} 对（容差 {seam_tolerance} m）")
+            errors.append(
+                f"跨件疑似未吸附接缝 {seams['near_miss_pairs']} 对（容差 {seam_tolerance} m，"
+                f"允许缝隙 {seam_allow_gap} m）"
+            )
 
     if check_livery:
         livery = _livery_report(parts_livery, geometry, livery_max_thickness, livery_max_size)

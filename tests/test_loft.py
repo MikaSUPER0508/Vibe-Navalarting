@@ -195,14 +195,31 @@ def test_feature_method_extracts_hull_feature_levels(tmp_path):
     obj.write_text("\n".join(lines), encoding="ascii")
 
     sections = loft.slice_sections(obj, stations=5, method="feature", tolerance=0.02)
-    assert len(sections) == 5
+    # feature 现在与 adaptive 纵向加密融合：圆柱截面沿 z 不变，只需两端站
+    assert 2 <= len(sections) <= 5
     # 16 边形圆柱：特征层位多于均匀 2 层，且都来自真实 hull 顶点高度
-    assert len(sections[2]["bands"]) >= 4
+    assert len(sections[0]["bands"]) >= 4
     out = tmp_path / "feature.na"
     report = loft.build_from_obj(obj, out, stations=5, method="feature",
                                  tolerance=0.02, mode="701", layers=1)
     assert report["passed"] is True, report.get("errors")
-    assert report["type_counts"] == {"701": (5 - 1) * len(sections[2]["bands"])}
+    assert report["type_counts"] == {"701": (len(sections) - 1) * len(sections[0]["bands"])}
+
+
+def test_feature_method_uses_adaptive_longitudinal_refinement(tmp_path):
+    path = tmp_path / "wedge.obj"
+    path.write_text(
+        "v -0.4 -0.5 0\nv 0.4 -0.5 0\nv 0.4 0.5 0\nv -0.4 0.5 0\n"
+        "v -0.4 -0.5 5\nv 0.4 -0.5 5\nv 0.4 0.5 5\nv -0.4 0.5 5\n"
+        "v -2 -0.5 10\nv 2 -0.5 10\nv 2 0.5 10\nv -2 0.5 10\n"
+        "f 1 2 3\nf 1 3 4\nf 5 7 6\nf 5 8 7\nf 9 11 10\nf 9 12 11\n"
+        "f 1 6 2\nf 1 5 6\nf 2 7 3\nf 2 6 7\nf 3 8 4\nf 3 7 8\nf 4 5 1\nf 4 8 5\n"
+        "f 5 10 6\nf 5 9 10\nf 6 11 7\nf 6 10 11\nf 7 12 8\nf 7 11 12\nf 8 9 5\nf 8 12 9\n",
+        encoding="ascii",
+    )
+    sections = loft.slice_sections(path, stations=20, method="feature", tolerance=0.01)
+    assert len(sections) > 2
+    assert any(abs(section["z"] - 5.0) < 0.01 for section in sections)
 
 
 def test_single_layer_keeps_band_fallback_width(tmp_path):

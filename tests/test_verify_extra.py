@@ -55,6 +55,54 @@ def test_seams_pass_for_snapped_sample():
     assert report["checks"]["seams"]["coincident_pairs"] == 4
 
 
+def _box_part(geometry, instance_id, x0, x1, y0, y1, z0, z1):
+    import numpy as np
+
+    vertices = np.array([
+        [x1, y1, z1], [x0, y1, z1], [x1, y0, z1], [x0, y0, z1],
+        [x1, y1, z0], [x0, y1, z0], [x1, y0, z0], [x0, y0, z0],
+    ])
+    return geometry.make_vertex_hull(instance_id, vertices)
+
+
+def test_seams_detect_t_junction_vertex_on_edge(tmp_path):
+    """第二件的顶点落在第一件的棱上（T 型接缝），应计为表面重合。"""
+    geometry = navalart.geometry()
+    main = geometry.make_vertex_hull(1, _base_box_vertices())
+    small = _box_part(geometry, 2, 0.0, 0.4, 0.5, 0.9, 2.0, 2.4)
+    out = _write_parts([main, small], tmp_path / "t_junction.na")
+
+    report = verify.verify_file(out, check_seams=True)
+    assert report["passed"] is True, report["errors"]
+    assert report["checks"]["seams"]["surface_coincident_pairs"] >= 1
+    assert report["checks"]["seams"]["near_miss_pairs"] == 0
+
+
+def test_seams_surface_near_miss_and_allow_gap(tmp_path):
+    geometry = navalart.geometry()
+    main = geometry.make_vertex_hull(1, _base_box_vertices())
+    small = _box_part(geometry, 2, 0.0, 0.4, 0.5, 0.9, 2.0, 2.4)
+    small.find("position").set("y", str(float(small.find("position").get("y", 0)) + 0.003))
+    out = _write_parts([main, small], tmp_path / "t_near.na")
+
+    failing = verify.verify_file(out, check_seams=True)
+    assert failing["passed"] is False
+    assert failing["checks"]["seams"]["near_miss_pairs"] > 0
+    assert any(item.get("kind") == "vertex-surface"
+               for item in failing["checks"]["seams"]["samples"])
+
+    allowed = verify.verify_file(out, check_seams=True, seam_allow_gap=0.005)
+    assert allowed["passed"] is True
+    assert allowed["checks"]["seams"]["near_miss_pairs"] == 0
+    assert allowed["checks"]["seams"]["intentional_gap_pairs"] > 0
+
+
+def test_seams_report_unsupported_1669():
+    report = verify.verify_file(navalart._sample_file("freeform1669"), check_seams=True)
+    assert report["passed"] is True
+    assert report["checks"]["seams"]["unsupported_types"] == ["1669"]
+
+
 def test_livery_physics_flags_thin_piece_with_physics(tmp_path):
     geometry = navalart.geometry()
     thin = geometry.make_vertex_hull(1, _base_box_vertices(y=0.005))

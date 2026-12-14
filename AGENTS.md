@@ -39,8 +39,8 @@ pytest                      # 离线用例，应当全绿
 | `navalart publish --candidate … --target … --expected-sha256 … --backup-dir …` | 备份 + 原子替换现场存档；**必须先记录原始哈希** |
 | `navalart summary FILE` | 陌生存档快速定向：件数、类型分布、编组、警告（失败也返回 JSON） |
 | `navalart verify FILE\|DIR ...` | **一锤定音**：结构 + 701 朝向/体积/上下顺序 + 件数上限；目录可批量 |
-| `navalart verify --check-seams --check-livery --check-cables` | 追加：0.001 m 接缝吸附、涂装物理、251 缆线校验 |
-| `navalart loft OBJ OUT [--mode 701\|1669\|both]` | OBJ 切站放样；`--method feature` 特征线层位、`--layers N` 分层 |
+| `navalart verify --check-seams --check-livery --check-cables` | 追加：0.001 m 接缝（含 T 型/0 号）、涂装物理、251 缆线校验；`--seam-allow-gap` 设刻意缝隙 |
+| `navalart loft OBJ OUT [--mode 701\|1669\|both]` | OBJ 切站放样；`--method feature` 特征线层位（与自适应纵向加密融合）、`--layers N` 分层 |
 | `navalart batch verify PATH... [--workers N]` | 并行批量验收多存档，汇总报告 |
 | `navalart batch loft SRC OUT [--workers N]` | 并行批量放样多 OBJ |
 | `navalart history [--ship NAME]` | 查看同舰迭代版本链（含 STATE.md 标题） |

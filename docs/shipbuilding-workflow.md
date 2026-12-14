@@ -68,8 +68,10 @@ navalart compare 底稿.na demo.na --max-parts N --max-added N
 navalart render demo.na --out previews        # Blender 渲染（人类监督时刚需）
 ```
 
-三条硬性约定已可用 `verify --check-seams --check-livery --check-cables` 自动校验；
-锚链用原版链节件可用 `--check-anchor-chain` 筛查（启发式，阈值可调）。
+四条硬性约定已可用 `verify --check-seams --check-livery --check-cables --check-anchor-chain`
+自动校验（锚链为启发式）。接缝检查现在也看 T 型（顶点落在别的件棱/面上）与 0 号件，
+刻意预留的缝隙用 `--seam-allow-gap 0.005` 放行；1669 目前无法离线取网格，会在
+`unsupported_types` 里标出来。
 
 ### 从 OBJ 起步（最小通用放样）
 
@@ -81,8 +83,8 @@ navalart loft hull.obj hull1669.na --mode 1669   # OBJ 切站 → 一个 1669 �
 
 `loft` 按 Z 切站；每站用截面凸包在多个 y 层位求半宽，逐层生成 701（梯形分层近似），
 层数越多越贴近曲面（实测圆柱截面：2 层误差约 36%，8 层约 6%，16 层约 3.5%）。
-`--method adaptive` 在截面突变处自动加站；`--method feature` 先抽取截面凸包经
-Douglas-Peucker 简化后的特征点，合并为全局层位（对齐龙骨/舭折/甲板边等真实高度）再分层。
+`--method adaptive` 在截面突变处自动加站；`--method feature` 先做同样的自适应纵向加密，
+再抽取截面凸包经 Douglas-Peucker 简化后的特征点，合并为全局层位（对齐龙骨/舭折/甲板边等真实高度）再分层。
 高精度船型仍需在案例目录里做特征线拟合。
 1669 生成器只做过离线审计，未在游戏内加载验证。
 

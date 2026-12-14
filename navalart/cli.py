@@ -175,6 +175,8 @@ def _verify(rest: list[str]) -> int:
                         help="701 跨件顶点近邻检查（容差默认 0.001 m）")
     parser.add_argument("--seam-tolerance", type=float, default=0.001)
     parser.add_argument("--seam-band", type=float, default=0.005)
+    parser.add_argument("--seam-allow-gap", type=float, default=0.0,
+                        help="刻意预留的缝隙上限（米）：容差到该值之间不计失败")
     parser.add_argument("--check-livery", action="store_true",
                         help="薄片状 0/701 件必须 ignorePhysics=true")
     parser.add_argument("--livery-max-thickness", type=float, default=0.02)
@@ -193,7 +195,8 @@ def _verify(rest: list[str]) -> int:
         args.paths, forward=tuple(args.forward), max_parts=args.max_parts,
         recursive=not args.no_recursive, limit=args.limit,
         check_seams=args.check_seams, seam_tolerance=args.seam_tolerance,
-        seam_band=args.seam_band, check_livery=args.check_livery,
+        seam_band=args.seam_band, seam_allow_gap=args.seam_allow_gap,
+        check_livery=args.check_livery,
         livery_max_thickness=args.livery_max_thickness,
         livery_max_size=args.livery_max_size,
         check_cables=args.check_cables,

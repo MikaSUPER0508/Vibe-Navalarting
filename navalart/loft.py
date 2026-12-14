@@ -161,6 +161,43 @@ def _section_arrays(vertices, triangles, epsilon=1e-6):
     return z_lo + margin, z_hi - margin
 
 
+def _adaptive_z(vertices, triangles, stations, epsilon, tolerance):
+    """按截面偏差递归细分得到的 z 站位列表（降序，含端部内部点）。"""
+    z_start, z_end = _section_arrays(vertices, triangles, epsilon)
+    start = section_at(vertices, triangles, z_start, epsilon)
+    end = section_at(vertices, triangles, z_end, epsilon)
+    if start is None or end is None:
+        raise ValueError("OBJ 端部截面退化，无法自适应切站")
+    z_values = [start["z"], end["z"]]
+    budget = int(stations)
+    cache = {}
+
+    def section_cached(z):
+        key = round(float(z), 9)
+        if key not in cache:
+            cache[key] = section_at(vertices, triangles, float(z), epsilon)
+        return cache[key]
+
+    def deviation(left, mid, right):
+        t = (mid["z"] - left["z"]) / (right["z"] - left["z"])
+        fields = ("top_half_width", "bottom_half_width", "y_min", "y_max")
+        return max(abs(mid[f] - (left[f] + (right[f] - left[f]) * t)) for f in fields)
+
+    def refine(left, right):
+        if len(z_values) >= budget:
+            return
+        mid = section_cached((left["z"] + right["z"]) / 2)
+        if mid is None:
+            return
+        if deviation(left, mid, right) > tolerance:
+            z_values.append(mid["z"])
+            refine(left, mid)
+            refine(mid, right)
+
+    refine(start, end)
+    return sorted(z_values, reverse=True)
+
+
 def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
                    method="uniform", tolerance=DEFAULT_TOLERANCE, layers=1):
     """沿 Z 轴切站，返回截面列表（z 降序，前向 +Z 在前）。
@@ -187,41 +224,13 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
             if section is not None:
                 sections.append(section)
     elif method == "adaptive":
-        start = section_at(vertices, triangles, z_start, epsilon, layers=layers)
-        end = section_at(vertices, triangles, z_end, epsilon, layers=layers)
-        if start is None or end is None:
-            raise ValueError("OBJ 端部截面退化，无法自适应切站")
-        sections = [start, end]
-        budget = int(stations)
-        cache = {}
-
-        def section_cached(z):
-            key = round(float(z), 9)
-            if key not in cache:
-                cache[key] = section_at(vertices, triangles, float(z), epsilon, layers=layers)
-            return cache[key]
-
-        def deviation(left, mid, right):
-            t = (mid["z"] - left["z"]) / (right["z"] - left["z"])
-            fields = ("top_half_width", "bottom_half_width", "y_min", "y_max")
-            return max(
-                abs(mid[f] - (left[f] + (right[f] - left[f]) * t)) for f in fields
-            )
-
-        def refine(left, right):
-            if len(sections) >= budget:
-                return
-            mid = section_cached((left["z"] + right["z"]) / 2)
-            if mid is None:
-                return
-            if deviation(left, mid, right) > tolerance:
-                sections.append(mid)
-                refine(left, mid)
-                refine(mid, right)
-
-        refine(start, end)
+        sections = []
+        for z in _adaptive_z(vertices, triangles, int(stations), epsilon, tolerance):
+            section = section_at(vertices, triangles, z, epsilon, layers=layers)
+            if section is not None:
+                sections.append(section)
     elif method == "feature":
-        z_values = np.linspace(z_start, z_end, int(stations) + 2)[1:-1]
+        z_values = _adaptive_z(vertices, triangles, int(stations), epsilon, tolerance)
         sampled = []
         for z in z_values:
             points = _slice_points(vertices, triangles, float(z))
