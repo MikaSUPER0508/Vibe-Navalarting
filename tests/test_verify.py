@@ -95,3 +95,21 @@ def test_verify_catches_upside_down_701(tmp_path):
     report = verify.verify_file(out)
     assert report["passed"] is False
     assert report["checks"]["ordering_701"]["violations"] == 2
+
+
+def test_verify_catches_single_side_inversion(tmp_path):
+    """只把 A/C 对调（B/D 不动）：均值可能看不出，逐对比较必须抓住。"""
+    tree = ET.parse(navalart._sample_file("seam701"))
+    for part in tree.findall("./ship/part"):
+        vd = part.find("vertexData")
+        for axis in "xyz":
+            ka, kb = "a" + axis, "c" + axis
+            va, vb = vd.get(ka), vd.get(kb)
+            vd.set(ka, vb)
+            vd.set(kb, va)
+    out = tmp_path / "single_side.na"
+    tree.write(out, encoding="utf-8", xml_declaration=True)
+
+    report = verify.verify_file(out)
+    assert report["passed"] is False
+    assert report["checks"]["ordering_701"]["violations"] == 2

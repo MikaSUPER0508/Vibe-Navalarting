@@ -74,11 +74,18 @@ def _local_ordering(part, tolerance=1e-9) -> dict | None:
         cd = mean_y(("c", "d"))
         i_ii = mean_y(("i", "ii"))
         iii_iv = mean_y(("iii", "iv"))
+        ys = {key: float(vd.get(key + "y")) for key in ("a", "b", "c", "d", "i", "ii", "iii", "iv")}
     except (TypeError, ValueError):
         return {"ok": False, "error": "vertexData 缺少可解析的 y 坐标"}
-    ok = ab >= cd - tolerance and i_ii >= iii_iv - tolerance
-    return {"ok": ok, "ab_mean_y": ab, "cd_mean_y": cd,
-            "i_ii_mean_y": i_ii, "iii_iv_mean_y": iii_iv}
+    means_ok = ab >= cd - tolerance and i_ii >= iii_iv - tolerance
+    # 均值可能掩盖单侧倒置（极端斜切件）：再逐对比较 A↔C、B↔D、I↔III、II↔IV
+    pairwise_ok = all(
+        ys[top] >= ys[bottom] - tolerance
+        for top, bottom in (("a", "c"), ("b", "d"), ("i", "iii"), ("ii", "iv"))
+    )
+    return {"ok": means_ok and pairwise_ok, "ab_mean_y": ab, "cd_mean_y": cd,
+            "i_ii_mean_y": i_ii, "iii_iv_mean_y": iii_iv,
+            "means_ok": means_ok, "pairwise_ok": pairwise_ok}
 
 
 def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None) -> dict:

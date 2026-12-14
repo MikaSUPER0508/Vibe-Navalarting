@@ -11,7 +11,7 @@ NavalArt 原生船体、上层结构与组合件；工具（构件查询、游�
 | 角色 | 入口 |
 |---|---|
 | **主** · 构造 | `NavalArt_Agent_Kit/.../scripts/native_geometry.py`（`make_round_hull`、`make_vertex_hull`） |
-| **主** · 审计与比对 | `navalart audit`、`navalart compare`、`navalart summary` |
+| **主** · 审计与比对 | `navalart verify`（一锤定音）、`navalart audit`、`navalart compare`、`navalart summary` |
 | **主** · 渲染复核 | `navalart render`（Blender，人类监督操作时的刚需） |
 | **主** · 发布 | `navalart publish`（要求开工时记录的原始 SHA-256） |
 | 辅 · 查原版件 | `navalart parts` / `navalart part ID` |
@@ -47,7 +47,8 @@ python examples/build_demo_ship.py demo.na
 硬性规则（不可协商）：
 
 - 701 逐件回读确认 ABCD 朝前、平均前向坐标大于对侧 I–IV。
-- 701 放置时 AB 在上、CD 在下；I、II 在上，III、IV 在下（本地坐标），以免颠倒。
+- 701 放置时 AB 在上、CD 在下；I、II 在上，III、IV 在下（本地 y 坐标，`verify` 的 `ordering_701`），以免颠倒。
+- 左右：A、C 在 `+X` 侧，B、D 在 `-X` 侧（I、III 在 `+X`，II、IV 在 `-X`）；左右对调会反转绕序。
 - 701 顶点吸附容差 `0.001 m`。
 - 纯涂装薄片 `ignorePhysics="true"`；承重件沿用自身物理。
 - 缆线用原版 251 号件，锚链用原版链节件。
@@ -55,10 +56,14 @@ python examples/build_demo_ship.py demo.na
 ## 3. 离线验收
 
 ```powershell
+navalart verify demo.na                       # 一锤定音：默认必跑
 navalart audit demo.na                        # 结构审计
 navalart compare 底稿.na demo.na --max-parts N --max-added N
 navalart render demo.na --out previews        # Blender 渲染（人类监督时刚需）
 ```
+
+还没被 `verify` 自动覆盖的硬性约定（目前需手写脚本核对）：701 跨件吸附 `0.001 m`、
+纯涂装薄片 `ignorePhysics="true"`、缆线使用 251 号件、锚链使用原版链节件。
 
 验收以**最终文件回读**为准，不以建模时的中间结果为准。离线结论只说明结构、
 几何与公式复算成立，不等同游戏内加载通过。

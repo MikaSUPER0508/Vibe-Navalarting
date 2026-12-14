@@ -22,6 +22,9 @@ NavalArt 的 `.na` 存档本质是 XML：`root/ship/part` 下的每个零件通�
 
 ## 造船主线（本仓库的主用途）
 
+> 项目使命与取舍原则见 **[docs/mission.md](docs/mission.md)**：
+> 最大化 AI Agent 的 NavalArt 造船能力，多快好省地完成船只存档的还原与构造。
+
 **以造船为主，其他功能为辅。** 造船 = 按参考（OBJ / 现有存档）制作或返工 NavalArt
 原生船体、上层结构与组合件。主线五步：**读底稿 → 选件与构造 → 离线验收 → 渲染复核 → 安全发布**，
 详见 **[docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md)**。
@@ -74,6 +77,7 @@ navalart sample --out scratch.na           # 取一份样例试验
 ├── docs/                          # na-format.md（格式契约）、game-core.md（游戏文件边界）
 │                                  # repo-index.md（活跃区 vs 历史归档）
 │                                  # shipbuilding-workflow.md（造船主线，先读）
+│                                  # mission.md（项目使命与重心）
 ├── tools/sync_kit_docs.py         # 根目录文档 → 技能包快照同步与漂移检查
 ├── samples/                       # minimal.na（0 号）、seam701.na（701 双件）样例
 ├── examples/build_demo_ship.py    # 最小造船示例（可运行）

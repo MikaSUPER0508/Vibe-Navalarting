@@ -4,6 +4,7 @@
 纯文本入库、二进制不入库、离线可自验证。新接手的 Agent 请按下面顺序读。
 
 **以造船为主，其他功能为辅。** 开工前先读
+[docs/mission.md](docs/mission.md)（使命与重心）与
 [docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md)（造船主线五步），
 再读本文件。
 
@@ -37,6 +38,7 @@ pytest                      # 离线用例，应当全绿
 | `navalart compare BASE CAND` | 底稿与候选逐字段比对，`--max-parts/--max-added` 可设件数上限 |
 | `navalart publish --candidate … --target … --expected-sha256 … --backup-dir …` | 备份 + 原子替换现场存档；**必须先记录原始哈希** |
 | `navalart summary FILE` | 陌生存档快速定向：件数、类型分布、编组、警告（失败也返回 JSON） |
+| `navalart verify FILE\|DIR ...` | **一锤定音**：结构 + 701 朝向/体积/上下顺序 + 件数上限；目录可批量 |
 | `navalart parts --search 船体` | 查原版构件索引（667 条：664 原版件 + 3 隐藏兼容件） |
 | `navalart part 1669` | 取单个构件详情；不存在时退出码 3 |
 | `navalart game info [--hash]` | 定位本机游戏、读 buildid 与核心文件（未装游戏不报错） |
@@ -82,6 +84,7 @@ navalart.game.info()                            # 游戏安装与核心文件（
 | `docs/game-core.md` | 游戏核心文件、版本核对、离线渲染/模拟边界 | 需要游戏数据时 |
 | `docs/repo-index.md` | 活跃区 vs 历史归档（`work/`、`outputs/`、`OUTPUT/` 不要通读） | 第一次进仓库时 |
 | `docs/shipbuilding-workflow.md` | **造船主线**：读底稿→选件构造→验收→渲染→发布 | 开工第一步 |
+| `docs/mission.md` | 项目使命：最大化 Agent 造船能力、多快好省、算力换人力 | 理解取舍原则 |
 | `samples/minimal.na`、`samples/seam701.na` | 0 号单件、701 双件共享截面样例 | 做试验时 |
 | `examples/build_demo_ship.py` | 最小可运行造船示例（2×701 + 1×0 号） | 想快速看懂构造代码时 |
 | `tests/` | Agent 接入层契约测试 | 改代码后 |
@@ -111,8 +114,9 @@ python tools/sync_kit_docs.py --check   # CI 会跑这个，必须为 0
 
 ## 5. 验证契约
 
-1. **改存档前后都要跑 `navalart audit`**，确认件数与编组没有意外变化。
-2. **比对底稿与候选用 `navalart compare`**，件数上限用 `--max-parts`，新增件用 `--max-added`。
+1. **默认闸门是 `navalart verify`**：结构审计 + 701 朝向/体积/上下顺序 + 件数上限，
+   一次给结论；目录可批量。`navalart audit` 用于更细的结构排查。
+2. **比底稿与候选用 `navalart compare`**，件数上限用 `--max-parts`，新增件用 `--max-added`。
 3. **写回现场存档只走 `navalart publish`**：它要求提供开工时记录的 `--expected-sha256`，
    若目标已被改动会直接拒绝，不允许刷新哈希绕过。
 4. **验收以最终文件回读为准**，不以建模过程中的中间结果为准。

@@ -8,6 +8,7 @@
 NavalArt 的 `.na` 存档是 XML（`root/ship/part`，靠 `position`/`rotation`/`scale` 变换到世界坐标）。
 本仓库把建模经验、硬性验收规则和 Python 工具集中版本化，二进制成品不入库。
 **以造船为主，其他功能为辅**：主线是 读底稿 → 选件构造 → 离线验收 → 渲染复核 → 安全发布。
+项目使命见 [docs/mission.md](docs/mission.md)。
 
 ## 30 秒接入
 
@@ -24,6 +25,7 @@ pytest              # 离线用例，应全绿
 - `navalart compare BASE CAND` — 底稿/候选比对（件数上限、允许改动件）
 - `navalart publish --candidate … --target … --expected-sha256 … --backup-dir …` — 备份+原子替换
 - `navalart summary FILE` — 陌生存档快速定向
+- `navalart verify FILE|DIR` — 一锤定音验收闸门（结构+701 朝向/体积/上下顺序+件数上限）
 - `navalart parts --search 船体` / `navalart part 1669` — 查 667 条原版构件索引
 - `navalart game info` — 定位本机游戏（未装游戏不报错）
 - `navalart render FILE --out DIR` — 用 Blender 渲染 0/701 几何；**人类监督操作时的刚需**
@@ -41,6 +43,7 @@ pytest              # 离线用例，应全绿
 
 - 701 件 ABCD 面必须朝前，逐件回读最终文件确认。
 - 701 放置时 AB 在上、CD 在下；I、II 在上，III、IV 在下。
+- 左右：A、C 在 +X 侧，B、D 在 -X 侧；对调会使绕序反转。
 - 701 顶点吸附容差统一 `0.001 m`。
 - 纯涂装薄片关闭物理（`ignorePhysics="true"`）；承重件沿用自身物理。
 - 缆线用原版 251 号件，锚链用原版链节件。
@@ -49,6 +52,7 @@ pytest              # 离线用例，应全绿
 
 ## 资料索引
 
+- [docs/mission.md](docs/mission.md) — 项目使命与重心
 - [docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md) — **造船主线（先读）**
 - [AGENTS.md](AGENTS.md) — Agent 工作契约与仓库地图
 - [docs/na-format.md](docs/na-format.md) — `.na` 存档格式契约

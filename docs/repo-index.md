@@ -12,9 +12,9 @@
 | `AGENTS.md`、`GEMINI.md`、`llms.txt` | Agent 入口 | 工作契约、判据、仓库索引 |
 | `README.md`、`LICENSE` | 项目总览与许可 | 第一次接手读 |
 | `navalart/` | **工具封装** | 稳定 Python API + `navalart` 命令行（parts/game/render/sim 等 8 个文件） |
-| `tests/` | 接入层测试 | 与上游 19 个用例合计 84 个离线用例 |
+| `tests/` | 接入层测试 | 与上游 19 个用例合计 96 个离线用例 |
 | `tools/` | 维护脚本 | `sync_kit_docs.py`：权威文档 → 技能包快照 |
-| `docs/` | 面向 Agent 的契约 | `shipbuilding-workflow.md`（**造船主线，先读**）、`na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、本文件 |
+| `docs/` | 面向 Agent 的契约 | `mission.md`（使命）、`shipbuilding-workflow.md`（**造船主线，先读**）、`na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、本文件 |
 | `samples/` | 可试验样例 | `minimal.na`（0 号）、`seam701.na`（701 双件） |
 | `examples/` | 可运行示例 | `build_demo_ship.py`：2×701 + 1×0 号烟囱的最小造船闭环 |
 | `.github/workflows/ci.yml` | CI | 8 个任务，含 3.12–3.14 × Win/Linux |
@@ -51,8 +51,10 @@ git grep -l "701" -- work/petro_v14_full_audit_20261121
 
 ## 冷启动阅读顺序
 
-1. `AGENTS.md` —— 契约与铁律
-2. `docs/na-format.md` —— 存档格式
-3. `docs/game-core.md` —— 游戏核心文件与离线边界
-4. `samples/*.na` + `navalart/` —— 动手试验
-5. 需要具体型号经验时再进 `work/`、`Navalart_Project_Notes.md`
+1. `docs/mission.md` —— 使命与重心
+2. `AGENTS.md` —— 契约与铁律
+3. `docs/shipbuilding-workflow.md` —— 造船主线
+4. `docs/na-format.md` —— 存档格式
+5. `docs/game-core.md` —— 游戏核心文件与离线边界
+6. `samples/*.na` + `navalart/` —— 动手试验
+7. 需要具体型号经验时再进 `work/`、`Navalart_Project_Notes.md`

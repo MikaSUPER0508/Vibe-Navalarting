@@ -72,6 +72,9 @@ jobs:
       - name: Summarise the 701 sample
         run: navalart summary samples/seam701.na
 
+      - name: Verify the 701 sample (orientation + ordering + volume)
+        run: navalart verify samples/seam701.na
+
       - name: Game section degrades without an install
         run: python -c "import navalart; report = navalart.game.info(); print(report['passed']); assert report['passed'] is False"
 

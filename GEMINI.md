@@ -2,7 +2,8 @@
 
 本仓库面向所有 Agent，不区分模型。请按以下顺序阅读：
 
-本仓库**以造船为主，其他功能为辅**。请按以下顺序阅读：
+本仓库**以造船为主，其他功能为辅**；项目使命见 [docs/mission.md](docs/mission.md)。
+请按以下顺序阅读：
 
 1. **[docs/shipbuilding-workflow.md](docs/shipbuilding-workflow.md)** —— 造船主线五步：读底稿→选件构造→验收→渲染→发布
 2. **[AGENTS.md](AGENTS.md)** —— 工作契约：开工三步、命令表、仓库地图、验证契约、硬性约定
