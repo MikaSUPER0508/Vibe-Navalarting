@@ -81,6 +81,9 @@ jobs:
       - name: List the ship version chain
         run: navalart history --ship schlieffen
 
+      - name: Check the version chain integrity
+        run: navalart history --check
+
       - name: Game section degrades without an install
         run: python -c "import navalart; report = navalart.game.info(); print(report['passed']); assert report['passed'] is False"
 

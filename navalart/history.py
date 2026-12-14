@@ -175,3 +175,48 @@ def new_case(ship, version, note="", base="", copy_from=None, work_root="work",
     )
     return {"passed": True, "case_dir": str(case_dir), "state": str(state),
             "copied_scripts": copied}
+
+
+def check(base_dir=None, roots=None) -> dict:
+    """版本链完整性检查：命名错误、同版本重名、最新版缺 STATE.md。
+
+    * 错误（errors）：目录名含 ``_v<数字>`` 却不符合命名约定；
+    * 警告（warnings）：同一船同一 major/minor 有多个后缀版本；每船最新版缺 STATE.md。
+    ``passed`` 只看 errors。
+    """
+    base = Path(base_dir) if base_dir else Path(__file__).resolve().parents[1]
+    roots = roots or ["work", "."]
+    errors = []
+    warnings = []
+    entries = []
+    for root in roots:
+        root_dir = base / root
+        if not root_dir.is_dir():
+            continue
+        for child in sorted(root_dir.iterdir()):
+            if not child.is_dir() or child.name.startswith("."):
+                continue
+            parsed = parse_case(child.name)
+            if parsed is None:
+                if re.search(r"_v\d", child.name):
+                    errors.append(f"命名不符合约定: {child.name}")
+                continue
+            entries.append((child.name, parsed, (child / "STATE.md").is_file()))
+
+    by_version: dict[tuple, list] = {}
+    by_ship: dict[str, list] = {}
+    for name, parsed, has_state in entries:
+        key = (parsed["ship"], parsed["major"], parsed["minor"] or 0)
+        by_version.setdefault(key, []).append(name)
+        by_ship.setdefault(parsed["ship"], []).append((name, parsed, has_state))
+    for key, names in sorted(by_version.items()):
+        if len(names) > 1:
+            warnings.append(f"{key[0]} V{key[1]}" + (f".{key[2]}" if key[2] else "")
+                            + f" 有多个目录: {names}")
+    for ship, items in sorted(by_ship.items()):
+        items.sort(key=lambda item: (item[1]["major"], item[1]["minor"] or 0, item[0]))
+        latest_name, _, has_state = items[-1]
+        if not has_state:
+            warnings.append(f"{ship} 最新版 {latest_name} 缺少 STATE.md")
+    return {"passed": not errors, "errors": errors, "warnings": warnings,
+            "checked": len(entries)}

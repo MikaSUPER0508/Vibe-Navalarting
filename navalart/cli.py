@@ -14,6 +14,7 @@
     navalart batch loft SRC OUT           # 并行批量放样（多 OBJ）
     navalart history [--ship NAME]        # 查看同舰迭代版本链
     navalart new-case SHIP VERSION        # 创建下一版迭代目录与 STATE.md
+    navalart acceptance CANDIDATE         # 生成验收记录（离线结果 + 游戏内待测清单）
     navalart game info                    # 定位游戏核心文件（可选）
     navalart render FILE --out DIR        # Blender 离线渲染 0/701 几何（可选）
     navalart sim ap …                     # 装甲/穿深公式复算（离线）
@@ -50,12 +51,16 @@ USAGE = """navalart - NavalArt 存档离线工具
                   [--check-seams] [--check-livery] [--check-cables] [--check-anchor-chain]
   navalart loft OBJ OUT [--stations N] [--mode 701|1669|both]
                   [--method uniform|adaptive] [--tolerance M]
+                  [--layers N]
                   [--scale S] [--color HEX] [--armor N] [--gloss N]
   navalart batch verify PATH... [--workers N] [--out REPORT.json] [check flags]
   navalart batch loft SRC_DIR OUT_DIR [--workers N] [--pattern GLOB] [loft flags]
   navalart history [--ship NAME] [--out REPORT.json]
+                   [--check]
   navalart new-case SHIP VERSION [--note TEXT] [--base TEXT] [--from DIR]
                        [--work-root work]
+  navalart acceptance CANDIDATE [--base BASE] [--out DIR] [--max-parts N]
+                       [--game-tested NOTE] [--note TEXT]
   navalart game info [--install PATH] [--hash]
   navalart render FILE --out DIR [--views-json FILE] [--prefix NAME]
                    [--save-blend] [--blender PATH]
@@ -230,12 +235,15 @@ def _loft(rest: list[str]) -> int:
     parser.add_argument("--gloss", type=float, default=0)
     parser.add_argument("--method", choices=["uniform", "adaptive"], default="uniform")
     parser.add_argument("--tolerance", type=float, default=0.02)
+    parser.add_argument("--layers", type=int, default=1,
+                        help="竖直分层数（多层 701 逼近曲面）")
     args = parser.parse_args(rest)
     try:
         report = navalart.loft.build_from_obj(
             args.obj, args.out, stations=args.stations, mode=args.mode,
             scale=args.scale, color=args.color, armor=args.armor, gloss=args.gloss,
             method=args.method, tolerance=args.tolerance,
+            layers=args.layers,
         )
     except Exception as exc:  # noqa: BLE001 - 保持 JSON 输出约定
         print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
@@ -272,6 +280,7 @@ def _batch(rest: list[str]) -> int:
     loft_parser.add_argument("--mode", choices=["701", "1669", "both"], default="701")
     loft_parser.add_argument("--method", choices=["uniform", "adaptive"], default="uniform")
     loft_parser.add_argument("--tolerance", type=float, default=0.02)
+    loft_parser.add_argument("--layers", type=int, default=1)
     loft_parser.add_argument("--scale", type=float, default=1.0)
     loft_parser.add_argument("--out-file")
 
@@ -288,6 +297,7 @@ def _batch(rest: list[str]) -> int:
             args.src, args.out, pattern=args.pattern, workers=args.workers,
             stations=args.stations, mode=args.mode, method=args.method,
             tolerance=args.tolerance, scale=args.scale,
+            layers=args.layers,
         )
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out_file if args.action == "loft" else args.out:
@@ -303,13 +313,17 @@ def _history(rest: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="navalart history")
     parser.add_argument("--ship")
     parser.add_argument("--out")
+    parser.add_argument("--check", action="store_true", help="版本链完整性检查")
     args = parser.parse_args(rest)
-    report = navalart.history.history(ship=args.ship)
+    if args.check:
+        report = navalart.history.check()
+    else:
+        report = navalart.history.history(ship=args.ship)
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
     print(text)
-    return 0
+    return 0 if report.get("passed", True) else 1
 
 
 def _new_case(rest: list[str]) -> int:
@@ -333,7 +347,34 @@ def _new_case(rest: list[str]) -> int:
                          ensure_ascii=False, indent=2))
         return 1
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0
+    return 0 if report.get("passed", True) else 1
+
+
+def _acceptance(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart acceptance")
+    parser.add_argument("candidate")
+    parser.add_argument("--base")
+    parser.add_argument("--out")
+    parser.add_argument("--max-parts", type=int)
+    parser.add_argument("--game-tested", help="人类在游戏内实测后的结论记录")
+    parser.add_argument("--note", default="")
+    args = parser.parse_args(rest)
+    try:
+        record = navalart.acceptance.acceptance(
+            args.candidate, base=args.base, out_dir=args.out,
+            max_parts=args.max_parts, game_tested=args.game_tested, note=args.note,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
+                         ensure_ascii=False, indent=2))
+        return 1
+    print(json.dumps({k: record.get(k) for k in
+                      ("passed", "sha256", "parts", "type_counts", "offline",
+                       "compare", "game_runtime_test", "game_test_note", "files")},
+                     ensure_ascii=False, indent=2))
+    return 0 if record.get("passed") else 1
 
 
 def _render(rest: list[str]) -> int:
@@ -456,6 +497,8 @@ def main(argv=None) -> int:
         return _history(rest)
     if command == "new-case":
         return _new_case(rest)
+    if command == "acceptance":
+        return _acceptance(rest)
     if command == "render":
         return _render(rest)
     if command == "sim":

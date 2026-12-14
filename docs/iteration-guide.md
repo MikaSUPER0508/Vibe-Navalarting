@@ -8,6 +8,7 @@
 ```powershell
 navalart history                 # 列出所有船及其版本链（JSON）
 navalart history --ship schlieffen   # 只看一条船
+navalart history --check             # 完整性：命名错误判失败；重名/缺 STATE.md 记警告
 ```
 
 输出包含每版的目录、主/次版本号、后缀、是否有 `STATE.md` 及标题。最新版在

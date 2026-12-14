@@ -64,6 +64,7 @@ navalart sim ap --penetration 400 --thickness 100 --angle 60   # 装甲/穿深�
 navalart loft hull.obj hull.na --stations 12                   # OBJ 切站放样
 navalart history --ship schlieffen                             # 迭代版本链
 navalart batch verify work/ --workers 4                        # 批量验收
+navalart acceptance hull.na                                    # 验收记录（离线+游戏内待测清单）
 navalart sample --out scratch.na           # 取一份样例试验
 ```
 

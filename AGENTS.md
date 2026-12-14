@@ -44,7 +44,9 @@ pytest                      # 离线用例，应当全绿
 | `navalart batch verify PATH... [--workers N]` | 并行批量验收多存档，汇总报告 |
 | `navalart batch loft SRC OUT [--workers N]` | 并行批量放样多 OBJ |
 | `navalart history [--ship NAME]` | 查看同舰迭代版本链（含 STATE.md 标题） |
+| `navalart history --check` | 版本链完整性检查（命名错误判失败，重名/缺 STATE.md 记警告） |
 | `navalart new-case SHIP VERSION [--from DIR]` | 创建下一版目录 + STATE.md 模板，可复制上一版脚本 |
+| `navalart acceptance CANDIDATE [--base BASE]` | 生成验收记录 `acceptance.json/md`；`--game-tested NOTE` 记录人类实测 |
 | `navalart parts --search 船体` | 查原版构件索引（667 条：664 原版件 + 3 隐藏兼容件） |
 | `navalart part 1669` | 取单个构件详情；不存在时退出码 3 |
 | `navalart game info [--hash]` | 定位本机游戏、读 buildid 与核心文件（未装游戏不报错） |
@@ -115,7 +117,7 @@ python tools/sync_kit_docs.py --check   # CI 会跑这个，必须为 0
 - 本项目今后交付的 701 号顶点编辑船体全都要求 ABCD 面朝前。船上零件以存档舰艏方向为前，独立组合件以导出时约定的前向为前。适用于生成、返工、镜像、阵列和组装后的结果。
 - 从最终 `.na` 或 `.napart` 回读 701 顶点并应用实际变换，逐件确认 ABCD 面朝前，且其平均前向坐标大于对侧 I–IV 面。项目常用舰艏方向为 `+Z`，使用前以当前存档坐标为准。
 - 所有 701 号件的吸附容差统一为 `0.001` 米（1 毫米）。用实际世界坐标计算对应顶点的三维距离，距离超过阈值时按接缝另行修整。
-- 701 件放置时 **AB 在上、CD 在下**；同理 **I、II 在上，III、IV 在下**，以免上下颠倒。按 `vertexData` 本地 y 坐标判定，`navalart verify` 会逐件校验（`ordering_701`）。
+- 701 件放置时 **AB 在上、CD 在下**；同理 **I、II 在上，III、IV 在下**，以免上下颠倒。按 `vertexData` 本地 y 坐标判定，`navalart verify` 会逐件校验（`ordering_701`）；世界坐标旋转/负缩放倒置由 `inversion_701` 校验。
 - 专用于涂装的附加方块和薄片统一关闭物理计算，最终存档逐件回读确认 `ignorePhysics="true"`。直接改色的承重外板、甲板和上层结构沿用自身物理属性。优先复用原件和共用色界，尽量减少涂装净增件数。
 - 后续新建或返工的缆线统一用原版 251 号缆绳件。按实际世界坐标设置两端与直径，并从成品回读端点。锚链仍使用原版链节件。
 - 建模、减件与验收案例见 [Navalart_Building_Handbook.md](Navalart_Building_Handbook.md)，其他项目约定见 [Navalart_Project_Notes.md](Navalart_Project_Notes.md)。

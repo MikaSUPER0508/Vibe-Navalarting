@@ -68,8 +68,26 @@ def _slice_points(vertices, triangles, z):
     return points
 
 
-def section_at(vertices, triangles, z, epsilon=1e-6):
-    """在给定 z 求截面；无交点或截面退化时返回 None。"""
+def _half_width_at(points, y, fallback):
+    """用截面凸包在 y 水平上的宽度求半宽；shapely 不可用时回退。"""
+    try:
+        from shapely.geometry import LineString, MultiPoint
+    except ImportError:  # pragma: no cover - requirements 已包含 shapely
+        return fallback
+    hull = MultiPoint([(float(p[0]), float(p[1])) for p in points]).convex_hull
+    line = LineString([(-1e9, float(y)), (1e9, float(y))])
+    inter = hull.intersection(line)
+    if inter.is_empty:
+        return fallback
+    min_x, _, max_x, _ = inter.bounds
+    return max(abs(min_x), abs(max_x))
+
+
+def section_at(vertices, triangles, z, epsilon=1e-6, layers=1):
+    """在给定 z 求截面；无交点或截面退化时返回 None。
+
+    ``layers`` 为竖直分层数：每层给出顶部/底部半宽（梯形），层数越多越贴近曲面。
+    """
     import numpy as np
 
     points = _slice_points(vertices, triangles, z)
@@ -80,21 +98,36 @@ def section_at(vertices, triangles, z, epsilon=1e-6):
     height = y_max - y_min
     if height <= epsilon:
         return None
+    layers = max(1, int(layers))
+    levels = np.linspace(y_max, y_min, layers + 1)
+    # 先用带状点做兜底，再让凸包求交给出精确半宽
     band = height * BAND_RATIO
-    top = grid[grid[:, 1] >= y_max - band]
-    bottom = grid[grid[:, 1] <= y_min + band]
-    top_width = float(np.abs(top[:, 0]).max()) if len(top) else float(np.abs(grid[:, 0]).max())
-    bottom_width = float(np.abs(bottom[:, 0]).max()) if len(bottom) else float(np.abs(grid[:, 0]).max())
-    half_width = max(top_width, bottom_width)
-    if half_width <= epsilon:
+    fallback_top = float(np.abs(grid[grid[:, 1] >= y_max - band][:, 0]).max())
+    fallback_bottom = float(np.abs(grid[grid[:, 1] <= y_min + band][:, 0]).max())
+    overall = float(np.abs(grid[:, 0]).max())
+    fallback = max(fallback_top, fallback_bottom)
+    if layers == 1:
+        # 单层：沿用带内最大宽度（历史行为，作快速近似）
+        widths = [fallback_top, fallback_bottom]
+    else:
+        # 分层：每个分层点用凸包求交的真实宽度；极点处宽度接近 0，给极小下限避免退化边
+        floor = max(epsilon * 1e3, overall * 0.01)
+        widths = [max(_half_width_at(grid, level, overall), floor) for level in levels]
+    if max(widths) <= epsilon or overall <= epsilon:
         return None
+    bands = [
+        {"y_top": float(levels[i]), "y_bottom": float(levels[i + 1]),
+         "top_half_width": float(widths[i]), "bottom_half_width": float(widths[i + 1])}
+        for i in range(layers)
+    ]
     return {
         "z": float(z),
-        "half_width": half_width,
-        "top_half_width": top_width,
-        "bottom_half_width": bottom_width,
+        "half_width": float(overall),
+        "top_half_width": float(widths[0]),
+        "bottom_half_width": float(widths[-1]),
         "y_min": y_min,
         "y_max": y_max,
+        "bands": bands,
     }
 
 
@@ -109,7 +142,7 @@ def _section_arrays(vertices, triangles, epsilon=1e-6):
 
 
 def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
-                   method="uniform", tolerance=DEFAULT_TOLERANCE):
+                   method="uniform", tolerance=DEFAULT_TOLERANCE, layers=1):
     """沿 Z 轴切站，返回截面列表（z 降序，前向 +Z 在前）。
 
     ``method="uniform"``：在内部均匀取 ``stations`` 站；
@@ -128,12 +161,12 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
     if method == "uniform":
         sections = []
         for z in np.linspace(z_start, z_end, int(stations) + 2)[1:-1]:
-            section = section_at(vertices, triangles, float(z), epsilon)
+            section = section_at(vertices, triangles, float(z), epsilon, layers=layers)
             if section is not None:
                 sections.append(section)
     elif method == "adaptive":
-        start = section_at(vertices, triangles, z_start, epsilon)
-        end = section_at(vertices, triangles, z_end, epsilon)
+        start = section_at(vertices, triangles, z_start, epsilon, layers=layers)
+        end = section_at(vertices, triangles, z_end, epsilon, layers=layers)
         if start is None or end is None:
             raise ValueError("OBJ 端部截面退化，无法自适应切站")
         sections = [start, end]
@@ -143,7 +176,7 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
         def section_cached(z):
             key = round(float(z), 9)
             if key not in cache:
-                cache[key] = section_at(vertices, triangles, float(z), epsilon)
+                cache[key] = section_at(vertices, triangles, float(z), epsilon, layers=layers)
             return cache[key]
 
         def deviation(left, mid, right):
@@ -174,27 +207,46 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
     return sections
 
 
-def section_quad(section):
-    """截面转 4 个 701 顶点：[A(+x 上), B(-x 上), C(+x 下), D(-x 下)]。"""
-    top = section.get("top_half_width", section.get("half_width"))
-    bottom = section.get("bottom_half_width", section.get("half_width"))
+def section_quads(section):
+    """把一个截面按竖直分层转成四边形列表（每层 4 个 701 顶点）。"""
+    bands = section.get("bands") or [{
+        "y_top": section["y_max"], "y_bottom": section["y_min"],
+        "top_half_width": section.get("top_half_width", section["half_width"]),
+        "bottom_half_width": section.get("bottom_half_width", section["half_width"]),
+    }]
     z = section["z"]
-    y_top = section["y_max"]
-    y_bottom = section["y_min"]
-    return [[top, y_top, z], [-top, y_top, z], [bottom, y_bottom, z], [-bottom, y_bottom, z]]
+    quads = []
+    for band in bands:
+        top = band["top_half_width"]
+        bottom = band["bottom_half_width"]
+        y_top = band["y_top"]
+        y_bottom = band["y_bottom"]
+        # AB 在上、CD 在下；A/C 在 +X，B/D 在 -X
+        quads.append([[top, y_top, z], [-top, y_top, z],
+                      [bottom, y_bottom, z], [-bottom, y_bottom, z]])
+    return quads
+
+
+def section_quad(section):
+    """兼容单层调用：返回第一个分层四边形。"""
+    return section_quads(section)[0]
 
 
 def loft_701(sections, start_id=1, **kwargs):
-    """相邻截面生成 701 件；``sections`` 需为 z 降序（前向 +Z）。"""
+    """相邻截面按层生成 701 件；``sections`` 需为 z 降序（前向 +Z）。"""
     import numpy as np
 
     geometry = _kit.module("native_geometry")
     parts = []
-    for index in range(len(sections) - 1):
-        front = section_quad(sections[index])
-        rear = section_quad(sections[index + 1])
-        vertices = np.vstack((front, rear))
-        parts.append(geometry.make_vertex_hull(start_id + index, vertices, **kwargs))
+    instance_id = start_id
+    layer_count = len(section_quads(sections[0]))
+    for layer in range(layer_count):
+        for index in range(len(sections) - 1):
+            front = section_quads(sections[index])[layer]
+            rear = section_quads(sections[index + 1])[layer]
+            vertices = np.vstack((front, rear))
+            parts.append(geometry.make_vertex_hull(instance_id, vertices, **kwargs))
+            instance_id += 1
     return parts
 
 
@@ -283,12 +335,12 @@ def write_na(parts, out_path, ship_attrs=None):
 
 def build_from_obj(obj_path, out_path=None, stations=DEFAULT_STATIONS, mode="701",
                    scale=1.0, color="717C83", armor=20, gloss=0,
-                   method="uniform", tolerance=DEFAULT_TOLERANCE) -> dict:
+                   method="uniform", tolerance=DEFAULT_TOLERANCE, layers=1) -> dict:
     """OBJ → .na 的完整最小流程。``mode`` 取 ``701`` / ``1669`` / ``both``。"""
     if mode not in {"701", "1669", "both"}:
         raise ValueError("mode 必须是 701 / 1669 / both")
     sections = slice_sections(obj_path, stations=stations, scale=scale,
-                              method=method, tolerance=tolerance)
+                              method=method, tolerance=tolerance, layers=layers)
     parts = []
     if mode in {"701", "both"}:
         parts.extend(loft_701(sections, color=color, armor=armor, gloss=gloss))

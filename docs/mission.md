@@ -41,7 +41,7 @@ NavalArt 的船只存档（`.na`）动辄数千件零件，手工还原与返工
 ## 当前能力与下一步
 
 **已有**：`verify` / `audit` / `compare` / `publish` / `render` / `summary` / `parts` /
-`game` / `sim`、0 与 701 的构造原语与样例、123 个离线测试、CI（Windows/Linux × 3.12–3.14）。
+`game` / `sim`、0 与 701 的构造原语与样例、129 个离线测试、CI（Windows/Linux × 3.12–3.14）。
 
 **已完成（2026-12-14 追加）**：
 - `verify --check-seams`（0.001 m 跨件吸附）、`--check-livery`（涂装物理）、`--check-cables`（251 缆线）；
@@ -49,8 +49,10 @@ NavalArt 的船只存档（`.na`）动辄数千件零件，手工还原与返工
 - `navalart loft` OBJ→701/1669 通用放样与 `samples/freeform1669.na`。
 - `verify --check-anchor-chain`、`navalart batch verify/loft` 并行流水线、
   `navalart history` / `new-case` 迭代版本链接续、loft 梯形截面与自适应切站。
+- 分层特征截面放样（`--layers`）、`navalart acceptance` 验收记录、
+  `navalart history --check` 版本链完整性检查（已接入 CI）。
 
 **下一步**：
-1. 把 `history` 接入自动 CI（版本链完整性/命名检查）；
-2. 高精度特征线拟合（沿真实龙骨/水线/舷侧特征线放样，替代梯形近似）；
-3. 游戏内加载验证流程的自动化记录（离线 → 实测闭环）。
+1. 沿真实龙骨/水线/舷侧特征线的连续曲面拟合（当前为分层梯形近似）；
+2. 游戏内实测的自动采集（日志/截图/哈希回填）；
+3. 迭代版本间的自动对比摘要（同舰相邻版本差异报告）。

@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import _kit, batch, game, history, loft, parts, render, samples, sim, verify
+from . import _kit, acceptance, batch, game, history, loft, parts, render, samples, sim, verify
 
 __version__ = "0.1.0"
 __all__ = [
@@ -33,6 +33,7 @@ __all__ = [
     "loft",
     "batch",
     "history",
+    "acceptance",
     "inspect",
     "summary",
     "compare",
