@@ -54,7 +54,7 @@ pytest                      # 离线用例，应当全绿
 | `navalart render FILE --out DIR` | 用 Blender 渲染 0/701 几何（**人类监督操作时刚需**） |
 | `navalart sim ap --penetration 400 --thickness 100 --angle 60` | 装甲/穿深/引信公式离线复算 |
 | `navalart sim torpedo --damage 24000 --distance 5 --armor 100` | 鱼雷爆炸半径/权重/衰减公式复算 |
-| `navalart sample --out X.na [--preset minimal\|seam701]` | 复制自带样例存档做试验 |
+| `navalart sample --out X.na [--preset minimal\|seam701\|freeform1669]` | 复制自带样例存档做试验 |
 | `navalart doctor` | 环境自检 |
 | `navalart skill` | 打印技能说明（`SKILL.md`）位置 |
 | `python -m navalart …` | 与上面完全等价，未装控制台脚本时用这个 |
@@ -86,7 +86,7 @@ navalart.game.info()                            # 游戏安装与核心文件（
 | `Navalart_Building_Handbook.md` | 建模手册：船体/甲板/舰桥/围板/轴舵/减件/验收 | 动手前 |
 | `Navalart_Project_Notes.md` | 经验库：装甲、炮弹、鱼雷、物理精简、参考船实例 | 查具体数值与案例 |
 | `Navalart_Livery_Study.md` | 涂装研究 | 做涂装时 |
-| `Navalart_Stock_Construction_Parts.csv` | 664 个原版建造件索引（编号/中英文名/尺寸/碰撞盒） | 选零件时 |
+| `Navalart_Stock_Construction_Parts.csv` | 667 条构件索引（664 原版件 + 3 个隐藏兼容件；编号/中英文名/尺寸/碰撞盒） | 选零件时 |
 | `NavalArt_Agent_Kit/navalart-native-shipwright/` | 可移植技能包：`SKILL.md` + `references/` + `scripts/` | 需要分主题资料时 |
 | `navalart/` | 本仓库的工具封装（CLI + 稳定 API） | 调工具时 |
 | `docs/na-format.md` | `.na` 存档格式契约（元素/属性/编码/验收） | 解析或生成存档前 |

@@ -92,7 +92,7 @@ navalart sample --out scratch.na           # 取一份样例试验
 ├── Navalart_Building_Handbook.md  # 建模手册：船体 / 甲板 / 舰桥 / 围板 / 轴舵 / 减件 / 验收
 ├── Navalart_Project_Notes.md      # 项目经验：装甲、炮弹、鱼雷、物理精简、参考船实例
 ├── Navalart_Livery_Study.md       # 涂装研究
-├── Navalart_Stock_Construction_Parts.csv   # 664 个原版建造件索引
+├── Navalart_Stock_Construction_Parts.csv   # 667 条构件索引（664 原版 + 3 隐藏兼容件）
 ├── NavalArt_Agent_Kit/            # 可移植的 Agent 技能包（含全部脚本与参考资料）
 │   └── navalart-native-shipwright/
 │       ├── SKILL.md
@@ -121,7 +121,9 @@ pytest
 > **Blender 是必需项**：由人类监督操作或交付时，离线渲染与预览验收（`navalart render`）
 > 必须用 Blender。仅无头 Agent / CI 可在没有 Blender 的环境里跳过渲染项。
 
-测试覆盖三类行为：存档结构审计（件数、编组、未知模组件）、几何复算（圆台体积、镜像、高度截断）、组合件边界（不伪造未知几何）。
+测试覆盖：存档结构审计（件数、编组、未知模组件）、几何复算与体积、组合件边界、
+`verify` 各类检查（701 朝向/上下顺序/世界倒置/接缝/涂装物理/缆线/锚链）、OBJ 放样与分层、
+验收记录与版本差异、迭代版本链与批量流水线，以及本机 Blender 渲染与伤害公式复算。
 
 ## 常用脚本
 

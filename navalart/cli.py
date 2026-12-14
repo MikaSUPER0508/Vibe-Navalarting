@@ -51,7 +51,7 @@ USAGE = """navalart - NavalArt 存档离线工具
                   [--no-recursive] [--limit N] [--out REPORT.json]
                   [--check-seams] [--check-livery] [--check-cables] [--check-anchor-chain]
   navalart loft OBJ OUT [--stations N] [--mode 701|1669|both]
-                  [--method uniform|adaptive] [--tolerance M]
+                  [--method uniform|adaptive|feature] [--tolerance M]
                   [--layers N]
                   [--scale S] [--color HEX] [--armor N] [--gloss N]
   navalart batch verify PATH... [--workers N] [--out REPORT.json] [check flags]
@@ -72,7 +72,7 @@ USAGE = """navalart - NavalArt 存档离线工具
                   [--mass KG --caliber MM --speed MPS [--k FACTOR]]
   navalart sim torpedo --damage D [--distance M] [--armor MM]
   navalart doctor
-  navalart sample --out FILE.na [--preset minimal|seam701]
+  navalart sample --out FILE.na [--preset minimal|seam701|freeform1669]
   navalart skill
   navalart version
 

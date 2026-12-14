@@ -11,7 +11,7 @@
 |---|---|---|
 | `AGENTS.md`、`GEMINI.md`、`llms.txt` | Agent 入口 | 工作契约、判据、仓库索引 |
 | `README.md`、`LICENSE` | 项目总览与许可 | 第一次接手读 |
-| `navalart/` | **工具封装** | 稳定 Python API + `navalart` 命令行（parts/game/render/sim 等 8 个文件） |
+| `navalart/` | **工具封装** | 稳定 Python API + `navalart` 命令行（14 个模块文件：审计/放样/迭代/批量/验收等） |
 | `tests/` | 接入层测试 | 与上游 19 个用例合计 143 个离线用例 |
 | `tools/` | 维护脚本 | `sync_kit_docs.py`：权威文档 → 技能包快照 |
 | `docs/` | 面向 Agent 的契约 | `mission.md`（使命）、`shipbuilding-workflow.md`（**造船主线，先读**）、`na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、`iteration-guide.md`（迭代接续）、本文件 |

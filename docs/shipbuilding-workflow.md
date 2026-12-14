@@ -127,7 +127,7 @@ navalart history --ship schlieffen     # 找最新版与各版 STATE.md 标题
 navalart new-case schlieffen 54 --note "下一轮要求" --from work/schlieffen_v53
 ```
 
-新目录自带 `STATE.md` 模板；流程与命名见 [docs/iteration-guide.md](docs/iteration-guide.md)。
+新目录自带 `STATE.md` 模板；流程与命名见 [iteration-guide.md](iteration-guide.md)。
 批量迭代用 `navalart batch verify work/<ship>_v*` 并行过检。
 版本链完整性用 `navalart history --check` 检查（CI 默认开启）。
 相邻版本差异：`navalart version-diff schlieffen --markdown diff.md`
