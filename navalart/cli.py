@@ -8,6 +8,7 @@
     navalart parts [--search 文本]        # 查原版构件索引
     navalart part 1669                    # 取单个构件详情
     navalart summary FILE                 # 陌生存档快速定向
+    navalart verify FILE|DIR ...          # 验收闸门：结构+701朝向/体积+件数上限（支持批量）
     navalart game info                    # 定位游戏核心文件（可选）
     navalart render FILE --out DIR        # Blender 离线渲染 0/701 几何（可选）
     navalart sim ap …                     # 装甲/穿深公式复算（离线）
@@ -39,6 +40,8 @@ USAGE = """navalart - NavalArt 存档离线工具
   navalart parts [--search TEXT] [--category CAT] [--limit N | --all]
   navalart part ID
   navalart summary FILE [--out REPORT.json]
+  navalart verify PATH [PATH ...] [--forward X Y Z] [--max-parts N]
+                  [--no-recursive] [--limit N] [--out REPORT.json]
   navalart game info [--install PATH] [--hash]
   navalart render FILE --out DIR [--views-json FILE] [--prefix NAME]
                    [--save-blend] [--blender PATH]
@@ -127,6 +130,30 @@ def _summary(rest: list[str]) -> int:
     except Exception as exc:  # noqa: BLE001 - 与上游 CLI 一致：失败也要输出可判定 JSON
         report = {"passed": False, "errors": [f"{type(exc).__name__}: {exc}"],
                   "game_runtime_test": False}
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0 if report.get("passed") else 1
+
+
+def _verify(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart verify")
+    parser.add_argument("paths", nargs="+", help=".na 文件或目录（目录默认递归）")
+    parser.add_argument("--forward", nargs=3, type=float, default=[0.0, 0.0, 1.0],
+                        metavar=("X", "Y", "Z"), help="朝向基准，默认 +Z")
+    parser.add_argument("--max-parts", type=int)
+    parser.add_argument("--no-recursive", action="store_true")
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--out")
+    args = parser.parse_args(rest)
+
+    report = navalart.verify.verify_paths(
+        args.paths, forward=tuple(args.forward), max_parts=args.max_parts,
+        recursive=not args.no_recursive, limit=args.limit,
+    )
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
@@ -257,6 +284,8 @@ def main(argv=None) -> int:
         return _part(rest)
     if command == "summary":
         return _summary(rest)
+    if command == "verify":
+        return _verify(rest)
     if command == "game":
         return _game(rest)
     if command == "render":

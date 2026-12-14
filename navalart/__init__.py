@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import _kit, game, parts, render, sim
+from . import _kit, game, parts, render, samples, sim, verify
 
 __version__ = "0.1.0"
 __all__ = [
@@ -28,6 +28,8 @@ __all__ = [
     "game",
     "render",
     "sim",
+    "verify",
+    "samples",
     "inspect",
     "summary",
     "compare",
@@ -140,7 +142,7 @@ def sample_preset(preset: str = "minimal", out="sample.na") -> Path:
     except FileNotFoundError:
         if preset != "seam701":
             raise
-        _kit.module("demo_701").build_and_check(target)
+        samples.build_seam701(target)
     return target.resolve()
 
 

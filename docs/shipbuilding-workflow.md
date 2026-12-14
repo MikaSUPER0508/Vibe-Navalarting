@@ -47,6 +47,7 @@ python examples/build_demo_ship.py demo.na
 硬性规则（不可协商）：
 
 - 701 逐件回读确认 ABCD 朝前、平均前向坐标大于对侧 I–IV。
+- 701 放置时 AB 在上、CD 在下；I、II 在上，III、IV 在下（本地坐标），以免颠倒。
 - 701 顶点吸附容差 `0.001 m`。
 - 纯涂装薄片 `ignorePhysics="true"`；承重件沿用自身物理。
 - 缆线用原版 251 号件，锚链用原版链节件。

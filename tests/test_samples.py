@@ -28,9 +28,9 @@ def test_seam701_sample_has_two_forward_facing_parts():
 
 
 def test_seam701_is_reproducible(tmp_path):
-    """重新构造一份，必须与仓库内文件逐字节一致，否则样例已漂移。"""
+    """按项目约定重新构造一份，必须与仓库内文件逐字节一致，否则样例已漂移。"""
     regenerated = tmp_path / "regen.na"
-    navalart.kit.module("demo_701").build_and_check(regenerated)
+    navalart.samples.build_seam701(regenerated)
     committed = navalart._sample_file("seam701")  # noqa: SLF001
     assert _digest(regenerated) == _digest(committed)
 

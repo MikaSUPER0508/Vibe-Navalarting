@@ -19,12 +19,15 @@ import navalart
 
 
 def section(z: float, half_width: float, y_bottom: float, y_top: float):
-    """一个 701 截面：左底、右底、左顶、右顶（局部坐标，z 为站位）。"""
+    """一个 701 截面：A(+x 上)、B(-x 上)、C(+x 下)、D(-x 下)（z 为站位）。
+
+    项目约定：AB 在上、CD 在下；I II 在上，III IV 在下。
+    """
     return [
-        (-half_width, y_bottom, z),
-        (half_width, y_bottom, z),
-        (-half_width, y_top, z),
         (half_width, y_top, z),
+        (-half_width, y_top, z),
+        (half_width, y_bottom, z),
+        (-half_width, y_bottom, z),
     ]
 
 
