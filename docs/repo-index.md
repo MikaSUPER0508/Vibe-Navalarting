@@ -12,9 +12,9 @@
 | `AGENTS.md`、`GEMINI.md`、`llms.txt` | Agent 入口 | 工作契约、判据、仓库索引 |
 | `README.md`、`LICENSE` | 项目总览与许可 | 第一次接手读 |
 | `navalart/` | **工具封装** | 稳定 Python API + `navalart` 命令行（parts/game/render/sim 等 8 个文件） |
-| `tests/` | 接入层测试 | 与上游 19 个用例合计 110 个离线用例 |
+| `tests/` | 接入层测试 | 与上游 19 个用例合计 123 个离线用例 |
 | `tools/` | 维护脚本 | `sync_kit_docs.py`：权威文档 → 技能包快照 |
-| `docs/` | 面向 Agent 的契约 | `mission.md`（使命）、`shipbuilding-workflow.md`（**造船主线，先读**）、`na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、本文件 |
+| `docs/` | 面向 Agent 的契约 | `mission.md`（使命）、`shipbuilding-workflow.md`（**造船主线，先读**）、`na-format.md`（存档格式）、`game-core.md`（游戏文件边界）、`iteration-guide.md`（迭代接续）、本文件 |
 | `samples/` | 可试验样例 | `minimal.na`（0 号）、`seam701.na`（701 双件）、`freeform1669.na`（1669） |
 | `examples/` | 可运行示例 | `build_demo_ship.py`：2×701 + 1×0 号烟囱的最小造船闭环 |
 | `.github/workflows/ci.yml` | CI | 8 个任务，含 3.12–3.14 × Win/Linux |
@@ -32,7 +32,7 @@
 
 | 位置 | 规模 | 内容 |
 |---|---|---|
-| `work/` | 约 200 个 case 子目录、1,700+ 已跟踪脚本 | 逐版本施工记录：构造脚本、`STATE.md`、检查报告 |
+| `work/` | 约 200 个 case 子目录、1,700+ 已跟踪脚本 | 逐版本施工记录：构造脚本、`STATE.md`、检查报告；用 `navalart history` 看版本链 |
 | `outputs/` | 约 100 个子目录、450+ 已跟踪脚本/说明 | 阶段性交付目录（存档/预览图本地留存） |
 | `OUTPUT/` | 约 25 个子目录、140+ 已跟踪脚本/说明 | 另一批交付归档 |
 

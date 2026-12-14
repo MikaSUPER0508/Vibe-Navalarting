@@ -28,6 +28,10 @@ DEFAULT_LIVERY_MAX_THICKNESS = 0.02
 DEFAULT_LIVERY_MAX_SIZE = 3.5
 DEFAULT_CABLE_MAX_DIAMETER = 0.05
 DEFAULT_CABLE_MIN_LENGTH = 1.0
+#: 原版链节件（来自构件目录：163/191/228/1114–1121）
+STOCK_CHAIN_IDS = frozenset({163, 191, 228, 1114, 1115, 1116, 1117, 1118, 1119, 1120, 1121})
+DEFAULT_ANCHOR_CHAIN_MIN_GROUP = 6
+DEFAULT_ANCHOR_CHAIN_MAX_SIZE = 0.5
 #: 世界坐标上下判定时，本地上下轴与竖直方向夹角的余弦阈值（低于则跳过）
 DEFAULT_WORLD_UP_MIN_COS = 0.25
 
@@ -213,13 +217,41 @@ def _cable_report(parts, geometry, max_diameter, min_length) -> dict:
             "candidates": candidates}
 
 
+def _anchor_chain_report(parts, geometry, min_group, max_size, stock_chain_ids) -> dict:
+    """疑似用 0/701 小件堆砌的锚链：按尺寸聚类，重复数量达到阈值的簇判为候选。
+
+    这是启发式：只统计重复的小尺寸 0/701 件（最大边 ≤ ``max_size``，同尺寸簇
+    数量 ≥ ``min_group``）。链节本身用原版 163/191/228/1114–1121 时不报。
+    """
+    clusters: dict[tuple, list] = {}
+    stock_chain = 0
+    for part in parts:
+        if part.get("id") in {str(i) for i in stock_chain_ids}:
+            stock_chain += 1
+    for part, dims in _geometry_parts(parts, geometry):
+        if dims[2] > max_size:
+            continue
+        key = tuple(round(float(v), 2) for v in dims)
+        clusters.setdefault(key, []).append(int(part.get("instanceId")))
+    candidates = [
+        {"dims_m": list(key), "count": len(ids), "sample_ids": ids[:5]}
+        for key, ids in clusters.items() if len(ids) >= min_group
+    ]
+    return {"enabled": True, "stock_chain_parts": stock_chain,
+            "min_group": min_group, "max_size_m": max_size,
+            "candidates": candidates}
+
+
 def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
                 check_seams=False, seam_tolerance=DEFAULT_SEAM_TOLERANCE,
                 seam_band=DEFAULT_SEAM_BAND,
                 check_livery=False, livery_max_thickness=DEFAULT_LIVERY_MAX_THICKNESS,
                 livery_max_size=DEFAULT_LIVERY_MAX_SIZE,
                 check_cables=False, cable_max_diameter=DEFAULT_CABLE_MAX_DIAMETER,
-                cable_min_length=DEFAULT_CABLE_MIN_LENGTH) -> dict:
+                cable_min_length=DEFAULT_CABLE_MIN_LENGTH,
+                check_anchor_chain=False,
+                anchor_chain_min_group=DEFAULT_ANCHOR_CHAIN_MIN_GROUP,
+                anchor_chain_max_size=DEFAULT_ANCHOR_CHAIN_MAX_SIZE) -> dict:
     """校验单个 `.na`；任何输入都返回 JSON 报告，不抛异常。"""
     audit_na = _kit.module("audit_na")
     geometry = _kit.module("native_geometry")
@@ -280,6 +312,16 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
         checks["cables"] = cables
         if cables["candidates"]:
             errors.append(f"细长 0/701 件疑似缆线，应改用原版 251 号件: {cables['candidates'][:10]}")
+
+    if check_anchor_chain:
+        all_parts = list(model.parts.values())
+        anchor_chain = _anchor_chain_report(
+            all_parts, geometry, anchor_chain_min_group, anchor_chain_max_size, STOCK_CHAIN_IDS
+        )
+        checks["anchor_chain"] = anchor_chain
+        if anchor_chain["candidates"]:
+            groups = [(c["count"], c["dims_m"]) for c in anchor_chain["candidates"][:5]]
+            errors.append(f"疑似用 0/701 小件堆砌锚链（应改用原版链节件）: {groups}")
 
     return {
         "passed": not errors,

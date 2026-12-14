@@ -10,6 +10,10 @@
     navalart summary FILE                 # 陌生存档快速定向
     navalart verify FILE|DIR ...          # 验收闸门：结构+701朝向/体积+件数上限（支持批量）
     navalart loft OBJ OUT                 # OBJ 切站放样为 701 或 1669
+    navalart batch verify PATH...         # 并行批量验收（多存档）
+    navalart batch loft SRC OUT           # 并行批量放样（多 OBJ）
+    navalart history [--ship NAME]        # 查看同舰迭代版本链
+    navalart new-case SHIP VERSION        # 创建下一版迭代目录与 STATE.md
     navalart game info                    # 定位游戏核心文件（可选）
     navalart render FILE --out DIR        # Blender 离线渲染 0/701 几何（可选）
     navalart sim ap …                     # 装甲/穿深公式复算（离线）
@@ -43,9 +47,15 @@ USAGE = """navalart - NavalArt 存档离线工具
   navalart summary FILE [--out REPORT.json]
   navalart verify PATH [PATH ...] [--forward X Y Z] [--max-parts N]
                   [--no-recursive] [--limit N] [--out REPORT.json]
-                  [--check-seams] [--check-livery] [--check-cables]
+                  [--check-seams] [--check-livery] [--check-cables] [--check-anchor-chain]
   navalart loft OBJ OUT [--stations N] [--mode 701|1669|both]
+                  [--method uniform|adaptive] [--tolerance M]
                   [--scale S] [--color HEX] [--armor N] [--gloss N]
+  navalart batch verify PATH... [--workers N] [--out REPORT.json] [check flags]
+  navalart batch loft SRC_DIR OUT_DIR [--workers N] [--pattern GLOB] [loft flags]
+  navalart history [--ship NAME] [--out REPORT.json]
+  navalart new-case SHIP VERSION [--note TEXT] [--base TEXT] [--from DIR]
+                       [--work-root work]
   navalart game info [--install PATH] [--hash]
   navalart render FILE --out DIR [--views-json FILE] [--prefix NAME]
                    [--save-blend] [--blender PATH]
@@ -164,6 +174,10 @@ def _verify(rest: list[str]) -> int:
                         help="细长 0/701 件疑似缆线（应改用 251 号件）")
     parser.add_argument("--cable-max-diameter", type=float, default=0.05)
     parser.add_argument("--cable-min-length", type=float, default=1.0)
+    parser.add_argument("--check-anchor-chain", action="store_true",
+                        help="疑似用 0/701 小件堆砌锚链（应改用原版链节件）")
+    parser.add_argument("--anchor-chain-min-group", type=int, default=6)
+    parser.add_argument("--anchor-chain-max-size", type=float, default=0.5)
     args = parser.parse_args(rest)
 
     report = navalart.verify.verify_paths(
@@ -176,6 +190,9 @@ def _verify(rest: list[str]) -> int:
         check_cables=args.check_cables,
         cable_max_diameter=args.cable_max_diameter,
         cable_min_length=args.cable_min_length,
+        check_anchor_chain=args.check_anchor_chain,
+        anchor_chain_min_group=args.anchor_chain_min_group,
+        anchor_chain_max_size=args.anchor_chain_max_size,
     )
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
@@ -211,11 +228,14 @@ def _loft(rest: list[str]) -> int:
     parser.add_argument("--color", default="717C83")
     parser.add_argument("--armor", type=float, default=20)
     parser.add_argument("--gloss", type=float, default=0)
+    parser.add_argument("--method", choices=["uniform", "adaptive"], default="uniform")
+    parser.add_argument("--tolerance", type=float, default=0.02)
     args = parser.parse_args(rest)
     try:
         report = navalart.loft.build_from_obj(
             args.obj, args.out, stations=args.stations, mode=args.mode,
             scale=args.scale, color=args.color, armor=args.armor, gloss=args.gloss,
+            method=args.method, tolerance=args.tolerance,
         )
     except Exception as exc:  # noqa: BLE001 - 保持 JSON 输出约定
         print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
@@ -223,6 +243,97 @@ def _loft(rest: list[str]) -> int:
         return 1
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report.get("passed") else 1
+
+
+def _batch(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart batch")
+    sub = parser.add_subparsers(dest="action", required=True)
+
+    verify_parser = sub.add_parser("verify", help="并行批量验收")
+    verify_parser.add_argument("paths", nargs="+")
+    verify_parser.add_argument("--workers", type=int)
+    verify_parser.add_argument("--max-parts", type=int)
+    verify_parser.add_argument("--no-recursive", action="store_true")
+    verify_parser.add_argument("--limit", type=int)
+    verify_parser.add_argument("--check-seams", action="store_true")
+    verify_parser.add_argument("--check-livery", action="store_true")
+    verify_parser.add_argument("--check-cables", action="store_true")
+    verify_parser.add_argument("--check-anchor-chain", action="store_true")
+    verify_parser.add_argument("--out")
+
+    loft_parser = sub.add_parser("loft", help="并行批量放样")
+    loft_parser.add_argument("src")
+    loft_parser.add_argument("out")
+    loft_parser.add_argument("--workers", type=int)
+    loft_parser.add_argument("--pattern", default="*.obj")
+    loft_parser.add_argument("--stations", type=int, default=12)
+    loft_parser.add_argument("--mode", choices=["701", "1669", "both"], default="701")
+    loft_parser.add_argument("--method", choices=["uniform", "adaptive"], default="uniform")
+    loft_parser.add_argument("--tolerance", type=float, default=0.02)
+    loft_parser.add_argument("--scale", type=float, default=1.0)
+    loft_parser.add_argument("--out-file")
+
+    args = parser.parse_args(rest)
+    if args.action == "verify":
+        report = navalart.batch.verify_many(
+            args.paths, workers=args.workers, recursive=not args.no_recursive,
+            limit=args.limit, max_parts=args.max_parts,
+            check_seams=args.check_seams, check_livery=args.check_livery,
+            check_cables=args.check_cables, check_anchor_chain=args.check_anchor_chain,
+        )
+    else:
+        report = navalart.batch.loft_many(
+            args.src, args.out, pattern=args.pattern, workers=args.workers,
+            stations=args.stations, mode=args.mode, method=args.method,
+            tolerance=args.tolerance, scale=args.scale,
+        )
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.out_file if args.action == "loft" else args.out:
+        target = args.out_file if args.action == "loft" else args.out
+        Path(target).write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0 if report.get("passed") else 1
+
+
+def _history(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart history")
+    parser.add_argument("--ship")
+    parser.add_argument("--out")
+    args = parser.parse_args(rest)
+    report = navalart.history.history(ship=args.ship)
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0
+
+
+def _new_case(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart new-case")
+    parser.add_argument("ship")
+    parser.add_argument("version", type=int)
+    parser.add_argument("--note", default="")
+    parser.add_argument("--base", default="")
+    parser.add_argument("--from", dest="copy_from", default=None)
+    parser.add_argument("--work-root", default="work")
+    args = parser.parse_args(rest)
+    try:
+        report = navalart.history.new_case(
+            args.ship, args.version, note=args.note, base=args.base,
+            copy_from=args.copy_from, work_root=args.work_root,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
+                         ensure_ascii=False, indent=2))
+        return 1
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
 
 
 def _render(rest: list[str]) -> int:
@@ -339,6 +450,12 @@ def main(argv=None) -> int:
         return _game(rest)
     if command == "loft":
         return _loft(rest)
+    if command == "batch":
+        return _batch(rest)
+    if command == "history":
+        return _history(rest)
+    if command == "new-case":
+        return _new_case(rest)
     if command == "render":
         return _render(rest)
     if command == "sim":

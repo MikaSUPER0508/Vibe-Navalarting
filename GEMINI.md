@@ -9,6 +9,7 @@
 2. **[AGENTS.md](AGENTS.md)** —— 工作契约：开工三步、命令表、仓库地图、验证契约、硬性约定
 3. **[docs/na-format.md](docs/na-format.md)** —— `.na` 存档格式契约（元素/属性、0/701/1669 差异、编码）
 4. **[docs/game-core.md](docs/game-core.md)** —— 游戏核心文件位置、版本核对、离线渲染/模拟边界
+5. **[docs/iteration-guide.md](docs/iteration-guide.md)** —— 同舰多版本接续（history / new-case / STATE.md）
 
 开工命令：
 

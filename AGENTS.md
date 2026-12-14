@@ -41,6 +41,10 @@ pytest                      # 离线用例，应当全绿
 | `navalart verify FILE\|DIR ...` | **一锤定音**：结构 + 701 朝向/体积/上下顺序 + 件数上限；目录可批量 |
 | `navalart verify --check-seams --check-livery --check-cables` | 追加：0.001 m 接缝吸附、涂装物理、251 缆线校验 |
 | `navalart loft OBJ OUT [--mode 701\|1669\|both]` | OBJ 切站放样（701 / 1669） |
+| `navalart batch verify PATH... [--workers N]` | 并行批量验收多存档，汇总报告 |
+| `navalart batch loft SRC OUT [--workers N]` | 并行批量放样多 OBJ |
+| `navalart history [--ship NAME]` | 查看同舰迭代版本链（含 STATE.md 标题） |
+| `navalart new-case SHIP VERSION [--from DIR]` | 创建下一版目录 + STATE.md 模板，可复制上一版脚本 |
 | `navalart parts --search 船体` | 查原版构件索引（667 条：664 原版件 + 3 隐藏兼容件） |
 | `navalart part 1669` | 取单个构件详情；不存在时退出码 3 |
 | `navalart game info [--hash]` | 定位本机游戏、读 buildid 与核心文件（未装游戏不报错） |
@@ -87,6 +91,7 @@ navalart.game.info()                            # 游戏安装与核心文件（
 | `docs/repo-index.md` | 活跃区 vs 历史归档（`work/`、`outputs/`、`OUTPUT/` 不要通读） | 第一次进仓库时 |
 | `docs/shipbuilding-workflow.md` | **造船主线**：读底稿→选件构造→验收→渲染→发布 | 开工第一步 |
 | `docs/mission.md` | 项目使命：最大化 Agent 造船能力、多快好省、算力换人力 | 理解取舍原则 |
+| `docs/iteration-guide.md` | 同舰多版本如何接续（history / new-case / STATE.md） | 接手已有船时 |
 | `samples/minimal.na`、`samples/seam701.na` | 0 号单件、701 双件共享截面样例 | 做试验时 |
 | `samples/freeform1669.na` | 真实存档提取的 1669 样例（离线结构验证，游戏内未验证） | 做 1669 试验时 |
 | `examples/build_demo_ship.py` | 最小可运行造船示例（2×701 + 1×0 号） | 想快速看懂构造代码时 |
@@ -119,7 +124,8 @@ python tools/sync_kit_docs.py --check   # CI 会跑这个，必须为 0
 
 1. **默认闸门是 `navalart verify`**：结构审计 + 701 朝向/体积/上下顺序 + 件数上限，
    一次给结论；目录可批量。硬性约定用
-   `--check-seams --check-livery --check-cables` 一并校验。`navalart audit` 用于更细的结构排查。
+   `--check-seams --check-livery --check-cables --check-anchor-chain` 一并校验。
+   `navalart audit` 用于更细的结构排查。
 2. **比底稿与候选用 `navalart compare`**，件数上限用 `--max-parts`，新增件用 `--max-added`。
 3. **写回现场存档只走 `navalart publish`**：它要求提供开工时记录的 `--expected-sha256`，
    若目标已被改动会直接拒绝，不允许刷新哈希绕过。
@@ -140,4 +146,6 @@ python tools/sync_kit_docs.py --check   # CI 会跑这个，必须为 0
 - 只有 `.md` / `.py` / `.csv` / `.ps1` / `.toml` / `.yml` 类文本资产入库。
 - `.na`、`.png`、`.zip`、`.npz`、`deps/`、`.venv/` 一律不入库；例外见 `.gitignore` 末尾。
 - 提交前跑 `pytest`；改动涉及存档结构时附上 `navalart audit` 的 JSON 结果。
+- **迭代接续**：接手已有船只先跑 `navalart history --ship <名>`，用 `navalart new-case`
+  开下一版并写 `STATE.md`；详细流程见 [docs/iteration-guide.md](docs/iteration-guide.md)。
 - 单个大文件确需入库时用 `git add -f`，并在提交信息里说明理由。

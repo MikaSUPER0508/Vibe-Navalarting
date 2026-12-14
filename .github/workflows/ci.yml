@@ -73,7 +73,13 @@ jobs:
         run: navalart summary samples/seam701.na
 
       - name: Verify the 701 sample (orientation + ordering + volume)
-        run: navalart verify samples/seam701.na --check-seams --check-livery --check-cables
+        run: navalart verify samples/seam701.na --check-seams --check-livery --check-cables --check-anchor-chain
+
+      - name: Batch verify the bundled samples
+        run: navalart batch verify samples --workers 2
+
+      - name: List the ship version chain
+        run: navalart history --ship schlieffen
 
       - name: Game section degrades without an install
         run: python -c "import navalart; report = navalart.game.info(); print(report['passed']); assert report['passed'] is False"

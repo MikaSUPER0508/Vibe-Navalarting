@@ -102,3 +102,39 @@ def test_cli_loft_returns_zero(tmp_path):
     out = tmp_path / "cli.na"
     assert cli.main(["loft", str(_obj(tmp_path)), str(out), "--stations", "4"]) == 0
     assert navalart.summary(out)["type_counts"] == {"701": 3}
+
+
+def test_trapezoid_sections_capture_top_and_bottom_widths(tmp_path):
+    path = tmp_path / "trapezoid.obj"
+    path.write_text(
+        "v -1 0 0\nv 1 0 0\nv -0.5 1 0\nv 0.5 1 0\n"
+        "v -1 0 10\nv 1 0 10\nv -0.5 1 10\nv 0.5 1 10\n"
+        "f 1 2 3\nf 1 3 4\nf 5 7 6\nf 5 8 7\nf 1 6 2\nf 1 5 6\n"
+        "f 2 7 3\nf 2 6 7\nf 3 8 4\nf 3 7 8\nf 4 5 1\nf 4 8 5\n",
+        encoding="ascii",
+    )
+    section = loft.slice_sections(path, stations=3)[1]
+    # OBJ 里 y=1 的边宽 0.5（顶部窄），y=0 的边宽 1.0（底部宽）
+    assert section["top_half_width"] == pytest.approx(0.5)
+    assert section["bottom_half_width"] == pytest.approx(1.0)
+
+
+def test_adaptive_stations_split_where_section_changes(tmp_path):
+    path = tmp_path / "wedge.obj"
+    # 前 5 m 宽度 0.4，之后扩张到 2 -> 截面突变处应被自适应切到
+    path.write_text(
+        "v -0.4 -0.5 0\nv 0.4 -0.5 0\nv 0.4 0.5 0\nv -0.4 0.5 0\n"
+        "v -0.4 -0.5 5\nv 0.4 -0.5 5\nv 0.4 0.5 5\nv -0.4 0.5 5\n"
+        "v -2 -0.5 10\nv 2 -0.5 10\nv 2 0.5 10\nv -2 0.5 10\n"
+        "f 1 2 3\nf 1 3 4\nf 5 7 6\nf 5 8 7\nf 9 11 10\nf 9 12 11\n"
+        "f 1 6 2\nf 1 5 6\nf 2 7 3\nf 2 6 7\nf 3 8 4\nf 3 7 8\nf 4 5 1\nf 4 8 5\n"
+        "f 5 10 6\nf 5 9 10\nf 6 11 7\nf 6 10 11\nf 7 12 8\nf 7 11 12\nf 8 9 5\nf 8 12 9\n",
+        encoding="ascii",
+    )
+    uniform = loft.slice_sections(path, stations=4)
+    adaptive = loft.slice_sections(path, stations=20, method="adaptive", tolerance=0.01)
+    assert len(uniform) == 4
+    # 自适应在突变处（z≈5）放站；均匀切站不会恰好落在那里
+    assert any(abs(section["z"] - 5.0) < 0.01 for section in adaptive)
+    assert not any(abs(section["z"] - 5.0) < 0.01 for section in uniform)
+    assert len(adaptive) <= 20

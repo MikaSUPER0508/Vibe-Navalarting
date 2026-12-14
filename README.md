@@ -62,6 +62,8 @@ navalart parts --search 船体               # 查原版构件索引
 navalart game info                         # 定位本机游戏（可选）
 navalart sim ap --penetration 400 --thickness 100 --angle 60   # 装甲/穿深复算
 navalart loft hull.obj hull.na --stations 12                   # OBJ 切站放样
+navalart history --ship schlieffen                             # 迭代版本链
+navalart batch verify work/ --workers 4                        # 批量验收
 navalart sample --out scratch.na           # 取一份样例试验
 ```
 
@@ -79,6 +81,7 @@ navalart sample --out scratch.na           # 取一份样例试验
 │                                  # repo-index.md（活跃区 vs 历史归档）
 │                                  # shipbuilding-workflow.md（造船主线，先读）
 │                                  # mission.md（项目使命与重心）
+│                                  # iteration-guide.md（迭代接续流程）
 ├── tools/sync_kit_docs.py         # 根目录文档 → 技能包快照同步与漂移检查
 ├── samples/                       # minimal.na（0 号）、seam701.na（701 双件）样例
 │                                  # freeform1669.na（1669 样例）

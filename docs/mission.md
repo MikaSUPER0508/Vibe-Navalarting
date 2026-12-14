@@ -29,6 +29,7 @@ NavalArt 的船只存档（`.na`）动辄数千件零件，手工还原与返工
 | 辅助能力不喧宾夺主 | `parts`/`game`/`render`/`sim` 均标注为辅助，服务于造船与验收 |
 | 样例必须合规 | `samples/seam701.na` 按项目 701 约定生成，测试保证逐字节可复现 |
 | 外部 Agent 验收 | `docs/agent-validation.md` 记录 Gemini 等外部模型的审阅与采纳 |
+| 迭代连续性 | `navalart history` / `new-case` + `STATE.md`：每版可接续、可复现（见 `docs/iteration-guide.md`） |
 
 ## 衡量方式（建议指标）
 
@@ -40,14 +41,16 @@ NavalArt 的船只存档（`.na`）动辄数千件零件，手工还原与返工
 ## 当前能力与下一步
 
 **已有**：`verify` / `audit` / `compare` / `publish` / `render` / `summary` / `parts` /
-`game` / `sim`、0 与 701 的构造原语与样例、110 个离线测试、CI（Windows/Linux × 3.12–3.14）。
+`game` / `sim`、0 与 701 的构造原语与样例、123 个离线测试、CI（Windows/Linux × 3.12–3.14）。
 
 **已完成（2026-12-14 追加）**：
 - `verify --check-seams`（0.001 m 跨件吸附）、`--check-livery`（涂装物理）、`--check-cables`（251 缆线）；
 - 世界坐标下的旋转/负缩放倒置检测（`inversion_701`）；
 - `navalart loft` OBJ→701/1669 通用放样与 `samples/freeform1669.na`。
+- `verify --check-anchor-chain`、`navalart batch verify/loft` 并行流水线、
+  `navalart history` / `new-case` 迭代版本链接续、loft 梯形截面与自适应切站。
 
 **下一步**：
-1. 锚链使用原版链节件的自动校验；
-2. 批量还原/构造流水线（多存档并行、报告汇总）；
-3. 高精度特征线拟合与截面放样（替代矩形包围盒近似）。
+1. 把 `history` 接入自动 CI（版本链完整性/命名检查）；
+2. 高精度特征线拟合（沿真实龙骨/水线/舷侧特征线放样，替代梯形近似）；
+3. 游戏内加载验证流程的自动化记录（离线 → 实测闭环）。

@@ -1,14 +1,16 @@
-"""从 OBJ 到 NavalArt 原生构件的通用放样封装。
+"""从 OBJ 到 NavalArt 原生构件的放样封装。
 
 当前版本：
 * 读取 OBJ（``v`` / ``f``，支持三角面与多边形扇形三角化；忽略 vt/vn）。
-* 沿 Z 轴切站，取每站截面的 x 半宽与 y 范围，生成四边形截面。
+* 沿 Z 轴切站，每站求相交点的 x 半宽与 y 范围，并分别取顶部/底部的半宽
+  （梯形截面，较矩形包围盒更接近真实船型）。
+* 切站方式：``uniform`` 均匀取站；``adaptive`` 按截面偏差自动细分（特征线拟合）。
 * 相邻截面生成 701 件（项目约定：AB 在上、CD 在下；前向面在前）。
 * 可选生成一个 1669 自由船体（``advancedHullDesign`` payload）。
 
 边界与声明：
-* 这是**最小通用放样**：截面按矩形包围盒近似，不是高精度曲面拟合。复杂船型应在
-  案例目录里做特征线拟合后再调用本模块的构造原语。
+* 仍是**包围盒/梯形近似**：不是高精度曲面拟合。复杂船型可在案例目录里做特征线
+  拟合后再调用本模块的构造原语。
 * 1669 生成器按「世界 = modelPosition × axisScale」的实测约定构造 payload，
   **只做过离线结构审计，未在游戏内加载验证**；正式交付前必须在游戏内复核。
 """
@@ -21,6 +23,9 @@ from pathlib import Path
 from . import _kit
 
 DEFAULT_STATIONS = 12
+DEFAULT_TOLERANCE = 0.02
+#: 顶部/底部半宽的取样带：取 y 最高的 15% / 最低的 15% 的点的最大 |x|
+BAND_RATIO = 0.15
 
 
 def load_obj(path):
@@ -48,43 +53,121 @@ def load_obj(path):
     return np.asarray(vertices, dtype=float), np.asarray(triangles, dtype=int)
 
 
-def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6):
-    """沿 Z 轴在模型内部切站，返回截面列表（z 降序，前向 +Z 在前）。
+def _slice_points(vertices, triangles, z):
+    """返回三角面与平面 z=const 的交点列表。"""
+    points = []
+    for triangle in triangles:
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            pa, pb = vertices[triangle[a]], vertices[triangle[b]]
+            da, db = pa[2] - z, pb[2] - z
+            if da == 0:
+                points.append(pa)
+            if da * db < 0:
+                t = da / (da - db)
+                points.append(pa + t * (pb - pa))
+    return points
 
-    每站用三角面与平面 z=const 的交点求 ``half_width``、``y_min``、``y_max``。
+
+def section_at(vertices, triangles, z, epsilon=1e-6):
+    """在给定 z 求截面；无交点或截面退化时返回 None。"""
+    import numpy as np
+
+    points = _slice_points(vertices, triangles, z)
+    if not points:
+        return None
+    grid = np.asarray(points, dtype=float)
+    y_min, y_max = float(grid[:, 1].min()), float(grid[:, 1].max())
+    height = y_max - y_min
+    if height <= epsilon:
+        return None
+    band = height * BAND_RATIO
+    top = grid[grid[:, 1] >= y_max - band]
+    bottom = grid[grid[:, 1] <= y_min + band]
+    top_width = float(np.abs(top[:, 0]).max()) if len(top) else float(np.abs(grid[:, 0]).max())
+    bottom_width = float(np.abs(bottom[:, 0]).max()) if len(bottom) else float(np.abs(grid[:, 0]).max())
+    half_width = max(top_width, bottom_width)
+    if half_width <= epsilon:
+        return None
+    return {
+        "z": float(z),
+        "half_width": half_width,
+        "top_half_width": top_width,
+        "bottom_half_width": bottom_width,
+        "y_min": y_min,
+        "y_max": y_max,
+    }
+
+
+def _section_arrays(vertices, triangles, epsilon=1e-6):
+    """Z 范围与内部端点（避开截面恰好落在端面）。"""
+    z_values = vertices[:, 2]
+    z_lo, z_hi = float(z_values.min()), float(z_values.max())
+    if z_hi - z_lo < epsilon:
+        raise ValueError("OBJ 在 Z 方向没有厚度，无法切站")
+    margin = max(epsilon, (z_hi - z_lo) * 1e-4)
+    return z_lo + margin, z_hi - margin
+
+
+def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
+                   method="uniform", tolerance=DEFAULT_TOLERANCE):
+    """沿 Z 轴切站，返回截面列表（z 降序，前向 +Z 在前）。
+
+    ``method="uniform"``：在内部均匀取 ``stations`` 站；
+    ``method="adaptive"``：按截面偏差（梯形四参数对线性插值的最大偏差）递归细分，
+    ``stations`` 为最大站数，``tolerance`` 为容差（米）。
     """
     import numpy as np
 
     vertices, triangles = load_obj(obj_path)
     if scale != 1.0:
         vertices = vertices * float(scale)
-    z_values = vertices[:, 2]
-    z_lo, z_hi = float(z_values.min()), float(z_values.max())
-    if z_hi - z_lo < epsilon:
-        raise ValueError("OBJ 在 Z 方向没有厚度，无法切站")
-    station_values = np.linspace(z_lo, z_hi, int(stations) + 2)[1:-1]
+    if int(stations) < 2:
+        raise ValueError("切站数至少为 2")
+    z_start, z_end = _section_arrays(vertices, triangles, epsilon)
 
-    sections = []
-    for z in station_values:
-        points = []
-        for triangle in triangles:
-            for a, b in ((0, 1), (1, 2), (2, 0)):
-                pa, pb = vertices[triangle[a]], vertices[triangle[b]]
-                da, db = pa[2] - z, pb[2] - z
-                if da == 0:
-                    points.append(pa)
-                if da * db < 0:
-                    t = da / (da - db)
-                    points.append(pa + t * (pb - pa))
-        if not points:
-            continue
-        grid = np.asarray(points, dtype=float)
-        half_width = float(np.abs(grid[:, 0]).max())
-        y_min, y_max = float(grid[:, 1].min()), float(grid[:, 1].max())
-        if half_width <= epsilon or y_max - y_min <= epsilon:
-            continue
-        sections.append({"z": float(z), "half_width": half_width,
-                         "y_min": y_min, "y_max": y_max})
+    if method == "uniform":
+        sections = []
+        for z in np.linspace(z_start, z_end, int(stations) + 2)[1:-1]:
+            section = section_at(vertices, triangles, float(z), epsilon)
+            if section is not None:
+                sections.append(section)
+    elif method == "adaptive":
+        start = section_at(vertices, triangles, z_start, epsilon)
+        end = section_at(vertices, triangles, z_end, epsilon)
+        if start is None or end is None:
+            raise ValueError("OBJ 端部截面退化，无法自适应切站")
+        sections = [start, end]
+        budget = int(stations)
+        cache = {}
+
+        def section_cached(z):
+            key = round(float(z), 9)
+            if key not in cache:
+                cache[key] = section_at(vertices, triangles, float(z), epsilon)
+            return cache[key]
+
+        def deviation(left, mid, right):
+            t = (mid["z"] - left["z"]) / (right["z"] - left["z"])
+            fields = ("top_half_width", "bottom_half_width", "y_min", "y_max")
+            return max(
+                abs(mid[f] - (left[f] + (right[f] - left[f]) * t)) for f in fields
+            )
+
+        def refine(left, right):
+            if len(sections) >= budget:
+                return
+            mid = section_cached((left["z"] + right["z"]) / 2)
+            if mid is None:
+                return
+            if deviation(left, mid, right) > tolerance:
+                sections.append(mid)
+                refine(left, mid)
+                refine(mid, right)
+
+        refine(start, end)
+    else:
+        raise ValueError("method 必须是 uniform 或 adaptive")
+
     sections.sort(key=lambda s: s["z"], reverse=True)
     if len(sections) < 2:
         raise ValueError("切站不足两站，无法放样")
@@ -93,11 +176,12 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6)
 
 def section_quad(section):
     """截面转 4 个 701 顶点：[A(+x 上), B(-x 上), C(+x 下), D(-x 下)]。"""
-    w = section["half_width"]
+    top = section.get("top_half_width", section.get("half_width"))
+    bottom = section.get("bottom_half_width", section.get("half_width"))
     z = section["z"]
     y_top = section["y_max"]
     y_bottom = section["y_min"]
-    return [[w, y_top, z], [-w, y_top, z], [w, y_bottom, z], [-w, y_bottom, z]]
+    return [[top, y_top, z], [-top, y_top, z], [bottom, y_bottom, z], [-bottom, y_bottom, z]]
 
 
 def loft_701(sections, start_id=1, **kwargs):
@@ -123,8 +207,7 @@ def make_freeform1669(instance_id, sections, color="717C83", armor=10):
     z_hi = max(s["z"] for s in sections)
     y_lo = min(s["y_min"] for s in sections)
     y_hi = max(s["y_max"] for s in sections)
-    length = z_hi - z_lo
-    if length <= 0 or y_hi - y_lo <= 0:
+    if z_hi - z_lo <= 0 or y_hi - y_lo <= 0:
         raise ValueError("1669 截面范围退化")
 
     shapes = sorted(sections, key=lambda s: s["z"])
@@ -134,10 +217,11 @@ def make_freeform1669(instance_id, sections, color="717C83", armor=10):
     rings = []
     point_id = 1
     for ring_id, section in enumerate(shapes, start=1):
-        w = section["half_width"]
+        top = section.get("top_half_width", section.get("half_width"))
+        bottom = section.get("bottom_half_width", section.get("half_width"))
         y_top, y_bottom = section["y_max"], section["y_min"]
         z = section["z"]
-        corners = [(-w, y_top), (w, y_top), (w, y_bottom), (-w, y_bottom)]
+        corners = [(-top, y_top), (top, y_top), (bottom, y_bottom), (-bottom, y_bottom)]
         points = []
         for cx, cy in corners:
             points.append({
@@ -198,11 +282,13 @@ def write_na(parts, out_path, ship_attrs=None):
 
 
 def build_from_obj(obj_path, out_path=None, stations=DEFAULT_STATIONS, mode="701",
-                   scale=1.0, color="717C83", armor=20, gloss=0) -> dict:
+                   scale=1.0, color="717C83", armor=20, gloss=0,
+                   method="uniform", tolerance=DEFAULT_TOLERANCE) -> dict:
     """OBJ → .na 的完整最小流程。``mode`` 取 ``701`` / ``1669`` / ``both``。"""
     if mode not in {"701", "1669", "both"}:
         raise ValueError("mode 必须是 701 / 1669 / both")
-    sections = slice_sections(obj_path, stations=stations, scale=scale)
+    sections = slice_sections(obj_path, stations=stations, scale=scale,
+                              method=method, tolerance=tolerance)
     parts = []
     if mode in {"701", "both"}:
         parts.extend(loft_701(sections, color=color, armor=armor, gloss=gloss))
@@ -210,11 +296,11 @@ def build_from_obj(obj_path, out_path=None, stations=DEFAULT_STATIONS, mode="701
         parts.append(make_freeform1669(len(parts) + 1, sections, color=color, armor=armor))
     if out_path is None:
         return {"sections": len(sections), "parts": len(parts),
-                "mode": mode, "sections_data": sections}
+                "mode": mode, "method": method, "sections_data": sections}
     target = write_na(parts, out_path)
     import navalart
 
-    return {"out": str(target), "mode": mode, "sections": len(sections),
+    return {"out": str(target), "mode": mode, "method": method, "sections": len(sections),
             "parts": len(parts), **navalart.verify.verify_file(target)}
 
 

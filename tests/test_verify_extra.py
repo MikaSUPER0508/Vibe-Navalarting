@@ -106,3 +106,18 @@ def test_1669_sample_audits_and_verifies():
     part = next(p for p in root.iter("part") if p.get("id") == "1669")
     payload = part.find("advancedHullDesign").findtext("payload")
     assert '"formatVersion":5' in payload.replace(" ", "")
+
+
+def test_anchor_chain_heuristic_flags_small_repeated_builds(tmp_path):
+    geometry = navalart.geometry()
+    # 6 个同尺寸小件（0.2 × 0.2 × 0.3）→ 疑似用 0/701 堆砌锚链
+    parts = [
+        geometry.make_vertex_hull(i, _base_box_vertices(y=0.1, x=0.1, z_front=0.3, z_rear=0.0))
+        for i in range(1, 7)
+    ]
+    out = _write_parts(parts, tmp_path / "chain_like.na")
+    report = verify.verify_file(out, check_anchor_chain=True)
+    assert report["passed"] is False
+    assert report["checks"]["anchor_chain"]["candidates"]
+    # 未开启该检查时不受影响
+    assert verify.verify_file(out)["passed"] is True

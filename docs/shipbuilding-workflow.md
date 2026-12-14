@@ -107,3 +107,15 @@ navalart publish --candidate demo.na --target <现场存档> `
 | 格式契约 | `docs/na-format.md` |
 | 游戏文件与离线边界 | `docs/game-core.md` |
 | 目录主次 | `docs/repo-index.md` |
+
+## 迭代接续（同舰多版本）
+
+同一艘船常有 v1→v53 的多版迭代。接手时：
+
+```powershell
+navalart history --ship schlieffen     # 找最新版与各版 STATE.md 标题
+navalart new-case schlieffen 54 --note "下一轮要求" --from work/schlieffen_v53
+```
+
+新目录自带 `STATE.md` 模板；流程与命名见 [docs/iteration-guide.md](docs/iteration-guide.md)。
+批量迭代用 `navalart batch verify work/<ship>_v*` 并行过检。
