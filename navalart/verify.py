@@ -1,12 +1,19 @@
-"""离线验收闸门：结构审计 + 701 ABCD 朝向与体积 + 件数上限。
+"""离线验收闸门：结构审计 + 701 朝向/体积/上下顺序 + 世界坐标倒置 + 可选的接缝/涂装物理/缆线检查。
 
-面向 Agent 造船的「一锤定音」检查：`audit_na` 只管结构，701 的朝向与体积必须用
-实际世界网格回读才能判定。本模块把这些合进一个 JSON 报告，`passed` 是唯一判据。
+面向 Agent 造船的「一锤定音」检查：`audit_na` 只管结构，701 的朝向、体积与
+上下顺序必须用世界网格回读才能判定。本模块把这些合进一个 JSON 报告，`passed`
+是唯一判据。
 
-范围边界：
-* 只校验结构、701 朝向/体积、件数上限——不校验游戏内加载、碰撞、浮力、材质。
-* 跨件接缝的顶点吸附检查需要两两配对，成本较高，本模块暂不扫描；
-  701 吸附规则仍由建模流程保证（`0.001 m`），可用 `navalart compare` 核对改动范围。
+检查分组：
+* 始终启用：结构审计、701 ABCD 朝向、签名体积、本地 AB/CD 与 I–IV 上下顺序、
+  件数上限、**世界坐标倒置**（旋转/负缩放导致 AB 实际在 CD 之下）。
+* 可选（显式开启才计入 `passed`，阈值可调）：
+  - ``check_seams``：701 跨件顶点的空间近邻校验（容差默认 0.001 m），
+    处于 ``(容差, 近邻带宽]`` 的顶点对视为「疑似未吸附的接缝」。
+  - ``check_livery``：薄片状 0/701 件（最小尺寸 ≤ 阈值）必须 ``ignorePhysics="true"``。
+  - ``check_cables``：细长 0/701 件（直径小、长度大）疑似缆线，应改用原版 251 号件。
+
+边界：不校验游戏内加载、碰撞、浮力、材质。
 """
 from __future__ import annotations
 
@@ -15,21 +22,26 @@ from pathlib import Path
 from . import _kit
 
 DEFAULT_FORWARD = (0.0, 0.0, 1.0)
+DEFAULT_SEAM_TOLERANCE = 0.001
+DEFAULT_SEAM_BAND = 0.005
+DEFAULT_LIVERY_MAX_THICKNESS = 0.02
+DEFAULT_LIVERY_MAX_SIZE = 3.5
+DEFAULT_CABLE_MAX_DIAMETER = 0.05
+DEFAULT_CABLE_MIN_LENGTH = 1.0
+#: 世界坐标上下判定时，本地上下轴与竖直方向夹角的余弦阈值（低于则跳过）
+DEFAULT_WORLD_UP_MIN_COS = 0.25
 
 
-def _check_701(part, geometry, forward, tolerance=1e-9) -> dict:
-    """回读一个 701 件：ABCD 朝前、平均前向坐标大于对侧、体积为正，且 AB 在上、CD 在下。"""
+def _check_701(part, geometry, forward, tolerance=1e-9, world_up_min_cos=DEFAULT_WORLD_UP_MIN_COS) -> dict:
+    """回读一个 701 件：ABCD 朝向、体积、本地上下顺序、世界坐标倒置。"""
     import numpy as np
 
     instance_id = int(part.get("instanceId"))
     try:
         vertices, faces = geometry.mesh(part)
     except ValueError as exc:
-        return {
-            "instanceId": instance_id,
-            "ok": False,
-            "errors": [str(exc)],
-        }
+        return {"instanceId": instance_id, "ok": False, "errors": [str(exc)]}
+
     forward_vector = np.asarray(forward, dtype=float)
     front = vertices[faces[:2]]
     front_normal = np.cross(
@@ -50,6 +62,10 @@ def _check_701(part, geometry, forward, tolerance=1e-9) -> dict:
     if ordering is not None and not ordering["ok"]:
         errors.append("AB 不在 CD 之上，或 I/II 不在 III/IV 之上（本地坐标，违反放置约定）")
 
+    inversion = _world_ordering(vertices, world_up_min_cos)
+    if inversion["violated"]:
+        errors.append(inversion["reason"])
+
     return {
         "instanceId": instance_id,
         "ok": not errors,
@@ -57,6 +73,7 @@ def _check_701(part, geometry, forward, tolerance=1e-9) -> dict:
         "front_normal_forward": float(front_normal @ forward_vector),
         "signed_volume": signed_volume,
         "ordering": ordering,
+        "inversion": inversion,
         "errors": errors,
     }
 
@@ -88,7 +105,121 @@ def _local_ordering(part, tolerance=1e-9) -> dict | None:
             "means_ok": means_ok, "pairwise_ok": pairwise_ok}
 
 
-def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None) -> dict:
+def _world_ordering(vertices, min_cos=DEFAULT_WORLD_UP_MIN_COS) -> dict:
+    """检查世界坐标下 701 是否被旋转/负缩放上下倒置。
+
+    用本地上下向量（A/B 均值减 C/D 均值）经变换后的世界方向判断：若它几乎水平
+    （例如立墙），上下无意义则跳过；若明显朝下则判定倒置。
+    """
+    import numpy as np
+
+    world_up = vertices[:2].mean(axis=0) - vertices[2:4].mean(axis=0)
+    length = float(np.linalg.norm(world_up))
+    if length < 1e-9:
+        return {"checked": False, "skipped": True, "violated": False, "reason": None}
+    cos_up = float(world_up[1] / length)
+    if abs(cos_up) < min_cos:
+        return {"checked": False, "skipped": True, "violated": False, "reason": None,
+                "cos_up": cos_up}
+    if cos_up < 0:
+        return {"checked": True, "skipped": False, "violated": True, "cos_up": cos_up,
+                "reason": "世界坐标下 AB 在 CD 之下（旋转/负缩放导致上下倒置）"}
+    return {"checked": True, "skipped": False, "violated": False, "cos_up": cos_up, "reason": None}
+
+
+def _seam_report(parts_701, geometry, tolerance, band) -> dict:
+    """701 跨件顶点空间近邻：容差内算重合，容差外但仍在近邻带内算疑似未吸附接缝。"""
+    import numpy as np
+
+    cells: dict[tuple, list] = {}
+    for index, part in enumerate(parts_701):
+        try:
+            vertices, _ = geometry.mesh(part)
+        except ValueError:
+            continue
+        for vertex_index, point in enumerate(vertices):
+            key = tuple(np.floor(np.asarray(point) / band).astype(int))
+            cells.setdefault(key, []).append((index, vertex_index, np.asarray(point, dtype=float)))
+
+    offsets = [(dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)]
+    coincident = 0
+    near_miss = []
+    seen = set()
+    for key, bucket in cells.items():
+        for (pi, vi, pa) in bucket:
+            for dx, dy, dz in offsets:
+                other = cells.get((key[0] + dx, key[1] + dy, key[2] + dz))
+                if not other:
+                    continue
+                for (pj, vj, pb) in other:
+                    if pj == pi:
+                        continue
+                    pair_key = (pi, vi, pj, vj) if (pi, vi) < (pj, vj) else (pj, vj, pi, vi)
+                    if pair_key in seen:
+                        continue
+                    seen.add(pair_key)
+                    distance = float(np.linalg.norm(pa - pb))
+                    if distance <= tolerance:
+                        coincident += 1
+                    elif distance <= band:
+                        near_miss.append({
+                            "part_a": int(parts_701[pi].get("instanceId")),
+                            "vertex_a": vi,
+                            "part_b": int(parts_701[pj].get("instanceId")),
+                            "vertex_b": vj,
+                            "distance_m": round(distance, 6),
+                        })
+    return {
+        "enabled": True,
+        "tolerance_m": tolerance,
+        "band_m": band,
+        "coincident_pairs": coincident,
+        "near_miss_pairs": len(near_miss),
+        "samples": near_miss[:20],
+    }
+
+
+def _geometry_parts(parts, geometry):
+    """为每个 0/701 件返回 (part, world_dims) 供尺寸类检查使用。"""
+    import numpy as np
+
+    result = []
+    for part in parts:
+        try:
+            vertices, _ = geometry.mesh(part)
+        except ValueError:
+            continue
+        dims = np.asarray(vertices).max(axis=0) - np.asarray(vertices).min(axis=0)
+        result.append((part, np.sort(dims)))
+    return result
+
+
+def _livery_report(parts, geometry, max_thickness, max_size) -> dict:
+    violations = []
+    for part, dims in _geometry_parts(parts, geometry):
+        if dims[0] <= max_thickness and dims[2] <= max_size:
+            if part.get("ignorePhysics") != "true":
+                violations.append(int(part.get("instanceId")))
+    return {"enabled": True, "max_thickness_m": max_thickness, "max_size_m": max_size,
+            "violations": violations}
+
+
+def _cable_report(parts, geometry, max_diameter, min_length) -> dict:
+    candidates = []
+    for part, dims in _geometry_parts(parts, geometry):
+        if dims[0] <= max_diameter and dims[1] <= max_diameter and dims[2] >= min_length:
+            candidates.append(int(part.get("instanceId")))
+    return {"enabled": True, "max_diameter_m": max_diameter, "min_length_m": min_length,
+            "candidates": candidates}
+
+
+def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
+                check_seams=False, seam_tolerance=DEFAULT_SEAM_TOLERANCE,
+                seam_band=DEFAULT_SEAM_BAND,
+                check_livery=False, livery_max_thickness=DEFAULT_LIVERY_MAX_THICKNESS,
+                livery_max_size=DEFAULT_LIVERY_MAX_SIZE,
+                check_cables=False, cable_max_diameter=DEFAULT_CABLE_MAX_DIAMETER,
+                cable_min_length=DEFAULT_CABLE_MIN_LENGTH) -> dict:
     """校验单个 `.na`；任何输入都返回 JSON 报告，不抛异常。"""
     audit_na = _kit.module("audit_na")
     geometry = _kit.module("native_geometry")
@@ -110,13 +241,45 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None) -> dict:
         errors.append(f"件数 {report.get('parts')} 超过上限 {max_parts}")
 
     parts_701 = [part for part in model.parts.values() if part.get("id") == "701"]
+    parts_livery = [part for part in model.parts.values() if part.get("id") in ("0", "701")]
     checked = [_check_701(part, geometry, forward) for part in parts_701]
     violations = [item for item in checked if not item["ok"]]
     ordering_violations = sum(
         1 for item in checked if (item.get("ordering") or {}).get("ok") is False
     )
+    inversion_violations = sum(
+        1 for item in checked if (item.get("inversion") or {}).get("violated") is True
+    )
     for item in violations:
         errors.append(f"701 instanceId={item['instanceId']}: " + "；".join(item["errors"]))
+
+    checks = {
+        "audit": report.get("passed", False),
+        "max_parts": max_parts is None or report.get("parts", 0) <= max_parts,
+        "orientation_701": {"checked": len(checked), "violations": len(violations)},
+        "ordering_701": {"checked": len(checked), "violations": ordering_violations},
+        "inversion_701": {"checked": len(checked), "violations": inversion_violations},
+    }
+
+    if check_seams:
+        seams = _seam_report(parts_701, geometry, seam_tolerance, seam_band)
+        checks["seams"] = seams
+        if seams["near_miss_pairs"]:
+            errors.append(f"701 跨件疑似未吸附接缝 {seams['near_miss_pairs']} 对（容差 {seam_tolerance} m）")
+
+    if check_livery:
+        livery = _livery_report(parts_livery, geometry, livery_max_thickness, livery_max_size)
+        checks["livery_physics"] = livery
+        if livery["violations"]:
+            errors.append(
+                f"薄片状 0/701 件未关闭物理（ignorePhysics != 'true'）: {livery['violations'][:10]}"
+            )
+
+    if check_cables:
+        cables = _cable_report(parts_livery, geometry, cable_max_diameter, cable_min_length)
+        checks["cables"] = cables
+        if cables["candidates"]:
+            errors.append(f"细长 0/701 件疑似缆线，应改用原版 251 号件: {cables['candidates'][:10]}")
 
     return {
         "passed": not errors,
@@ -125,12 +288,7 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None) -> dict:
         "parts": report.get("parts"),
         "type_counts": report.get("type_counts"),
         "groups": len(report.get("groups", [])),
-        "checks": {
-            "audit": report.get("passed", False),
-            "max_parts": max_parts is None or report.get("parts", 0) <= max_parts,
-            "orientation_701": {"checked": len(checked), "violations": len(violations)},
-            "ordering_701": {"checked": len(checked), "violations": ordering_violations},
-        },
+        "checks": checks,
         "violations_701": violations,
         "errors": errors,
         "game_runtime_test": False,
@@ -152,10 +310,10 @@ def collect_targets(paths, recursive=True, limit=None) -> list:
     return targets
 
 
-def verify_paths(paths, forward=DEFAULT_FORWARD, max_parts=None, recursive=True, limit=None) -> dict:
+def verify_paths(paths, forward=DEFAULT_FORWARD, max_parts=None, recursive=True, limit=None, **kwargs) -> dict:
     """批量验收：Agent 算力优势的体现——一次过成百上千个存档。"""
     targets = collect_targets(paths, recursive=recursive, limit=limit)
-    files = [verify_file(path, forward=forward, max_parts=max_parts) for path in targets]
+    files = [verify_file(path, forward=forward, max_parts=max_parts, **kwargs) for path in targets]
     failed = [item["file"] for item in files if not item["passed"]]
     return {
         "passed": not failed,

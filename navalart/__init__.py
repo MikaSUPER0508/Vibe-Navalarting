@@ -18,7 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import _kit, game, parts, render, samples, sim, verify
+from . import _kit, game, loft, parts, render, samples, sim, verify
 
 __version__ = "0.1.0"
 __all__ = [
@@ -30,6 +30,7 @@ __all__ = [
     "sim",
     "verify",
     "samples",
+    "loft",
     "inspect",
     "summary",
     "compare",
@@ -50,6 +51,7 @@ SAMPLE_RELATIVE = Path("samples") / "minimal.na"
 SAMPLE_PRESETS = {
     "minimal": "minimal.na",   # 单个 0 号可调船体
     "seam701": "seam701.na",   # 两个 701 件共享截面，ABCD 朝前、接缝 ≤ 1mm
+    "freeform1669": "freeform1669.na",  # 一个 1669 自由船体（真实存档提取）
 }
 
 

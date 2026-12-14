@@ -78,8 +78,9 @@
 
 - 实例特性写在 `advancedHullDesign` 内，观测到的 `formatVersion=5`，含独立的
   `shape`、`edit`、`appearance`、`collision`、`armor` 数据段。
-- **本仓库暂无 1669 样例与构造器**；具体子元素名请以实际存档回读，
-  解析前先跑 `navalart summary` 确认 `type_counts`。
+- **样例与构造器**：`samples/freeform1669.na` 是从真实存档提取的实例；`navalart loft OBJ OUT --mode 1669`
+  可由截面生成 1669。二者只做过离线结构审计，**未在游戏内加载验证**。
+- payload 实测约定：`世界坐标 = modelPosition × axisScale`（`position/rotation/scale` 再作用其上）。
 
 ## 通用子元素
 
@@ -114,11 +115,11 @@
 ## 验收判据（硬门槛）
 
 1. 一锤定音：`navalart verify FILE`（或目录批量）的 `passed` 为 `true`——
-   它包含结构审计、701 朝向/体积/上下顺序、件数上限。
+   它包含结构审计、701 朝向/体积/上下/世界倒置、件数上限。
 2. 701 件 ABCD 朝前、AB 在上/CD 在下（A/C 为 +X，B/D 为 -X），逐件从**最终文件**回读确认。
-3. 701 顶点吸附容差 `0.001 m`（当前 `verify` 未自动扫跨件接缝，需另行核对）。
-4. 纯涂装薄片 `ignorePhysics="true"`，承重件沿用自身物理属性。
-5. 缆线用原版 251 号件；锚链用原版链节件。
+3. 701 跨件吸附：`verify --check-seams`（容差 0.001 m，近邻带 0.005 m）无未吸附接缝。
+4. 纯涂装薄片：`verify --check-livery` 确认 `ignorePhysics="true"`；承重件沿用自身物理属性。
+5. 缆线：`verify --check-cables` 筛查细长 0/701 件（应改用 251 号）；锚链仍用原版链节件（未自动校验）。
 6. 写回现场存档只走 `navalart publish`，且必须提供开工时记录的 `--expected-sha256`。
 
 所有报告都带 `game_runtime_test: false`：离线结论不等于游戏内实测。

@@ -14,6 +14,7 @@ NavalArt 原生船体、上层结构与组合件；工具（构件查询、游�
 | **主** · 审计与比对 | `navalart verify`（一锤定音）、`navalart audit`、`navalart compare`、`navalart summary` |
 | **主** · 渲染复核 | `navalart render`（Blender，人类监督操作时的刚需） |
 | **主** · 发布 | `navalart publish`（要求开工时记录的原始 SHA-256） |
+| **主** · 放样 | `navalart loft OBJ OUT`（切站 → 701 / 1669） |
 | 辅 · 查原版件 | `navalart parts` / `navalart part ID` |
 | 辅 · 游戏核心与版本 | `navalart game info` |
 | 辅 · 伤害/装甲复算 | `navalart sim ap`、`navalart sim torpedo` |
@@ -57,13 +58,25 @@ python examples/build_demo_ship.py demo.na
 
 ```powershell
 navalart verify demo.na                       # 一锤定音：默认必跑
+navalart verify demo.na --check-seams --check-livery --check-cables   # 硬性约定全开
 navalart audit demo.na                        # 结构审计
 navalart compare 底稿.na demo.na --max-parts N --max-added N
 navalart render demo.na --out previews        # Blender 渲染（人类监督时刚需）
 ```
 
-还没被 `verify` 自动覆盖的硬性约定（目前需手写脚本核对）：701 跨件吸附 `0.001 m`、
-纯涂装薄片 `ignorePhysics="true"`、缆线使用 251 号件、锚链使用原版链节件。
+三条硬性约定已可用 `verify --check-seams --check-livery --check-cables` 自动校验；
+锚链仍用原版链节件目前靠人工/脚本核对。
+
+### 从 OBJ 起步（最小通用放样）
+
+```powershell
+python examples/build_demo_ship.py demo.na       # 手写例子
+navalart loft hull.obj hull.na --stations 12     # OBJ 切站 → 701 放样
+navalart loft hull.obj hull1669.na --mode 1669   # OBJ 切站 → 一个 1669 自由船体
+```
+
+`loft` 按 Z 切站、每站取矩形包围盒截面（最小通用实现）；高精度船型仍需在案例目录里做特征线拟合。
+1669 生成器只做过离线审计，未在游戏内加载验证。
 
 验收以**最终文件回读**为准，不以建模时的中间结果为准。离线结论只说明结构、
 几何与公式复算成立，不等同游戏内加载通过。

@@ -1,0 +1,108 @@
+"""verify 扩展检查的契约测试：接缝、涂装物理、缆线、世界倒置、1669。"""
+from __future__ import annotations
+
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import numpy as np
+
+import navalart
+from navalart import verify
+
+
+def _base_box_vertices(y=0.5, x=1.0, z_front=2.0, z_rear=0.0):
+    """AB 在上、CD 在下的 701 顶点（前向 +Z 在前）。"""
+    return np.array([
+        [x, y, z_front], [-x, y, z_front], [x, -y, z_front], [-x, -y, z_front],
+        [x, y, z_rear], [-x, y, z_rear], [x, -y, z_rear], [-x, -y, z_rear],
+    ])
+
+
+def _write_parts(parts, path: Path) -> Path:
+    root = ET.Element("root")
+    ship = ET.SubElement(root, "ship")
+    ship.extend(parts)
+    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+    return path
+
+
+def _load_tree():
+    return ET.parse(navalart._sample_file("seam701"))
+
+
+def _shift_part(tree, index, dx):
+    part = tree.findall("./ship/part")[index]
+    pos = part.find("position")
+    pos.set("x", str(float(pos.get("x", 0)) + dx))
+
+
+def test_seams_detect_near_miss(tmp_path):
+    tree = _load_tree()
+    _shift_part(tree, 1, 0.003)  # 3 mm 偏移：容差外、近邻带内
+    out = tmp_path / "near.na"
+    tree.write(out, encoding="utf-8", xml_declaration=True)
+
+    report = verify.verify_file(out, check_seams=True)
+    assert report["passed"] is False
+    assert report["checks"]["seams"]["near_miss_pairs"] > 0
+    assert report["checks"]["seams"]["coincident_pairs"] == 0
+
+
+def test_seams_pass_for_snapped_sample():
+    report = verify.verify_file(navalart._sample_file("seam701"), check_seams=True)
+    assert report["passed"] is True
+    assert report["checks"]["seams"]["near_miss_pairs"] == 0
+    assert report["checks"]["seams"]["coincident_pairs"] == 4
+
+
+def test_livery_physics_flags_thin_piece_with_physics(tmp_path):
+    geometry = navalart.geometry()
+    thin = geometry.make_vertex_hull(1, _base_box_vertices(y=0.005))
+    out = _write_parts([thin], tmp_path / "thin.na")
+
+    failing = verify.verify_file(out, check_livery=True)
+    assert failing["passed"] is False
+    assert failing["checks"]["livery_physics"]["violations"] == [1]
+
+    disabled = geometry.make_vertex_hull(1, _base_box_vertices(y=0.005), physics=False)
+    out2 = _write_parts([disabled], tmp_path / "thin_ok.na")
+    passing = verify.verify_file(out2, check_livery=True)
+    assert passing["passed"] is True
+    assert passing["checks"]["livery_physics"]["violations"] == []
+
+
+def test_cables_detects_thin_long_piece(tmp_path):
+    geometry = navalart.geometry()
+    cable_like = geometry.make_vertex_hull(
+        1, _base_box_vertices(y=0.02, x=0.02, z_front=3.0), physics=False
+    )
+    out = _write_parts([cable_like], tmp_path / "rod.na")
+    report = verify.verify_file(out, check_cables=True)
+    assert report["passed"] is False
+    assert report["checks"]["cables"]["candidates"] == [1]
+
+
+def test_world_inversion_detected_for_rotated_701(tmp_path):
+    tree = _load_tree()
+    for part in tree.findall("./ship/part"):
+        part.find("rotation").set("x", "180")
+    out = tmp_path / "flipped_world.na"
+    tree.write(out, encoding="utf-8", xml_declaration=True)
+
+    report = verify.verify_file(out)
+    assert report["passed"] is False
+    assert report["checks"]["inversion_701"]["violations"] == 2
+    # 本地上下顺序仍正确，说明这是世界坐标倒置而非本地排布错误
+    assert report["checks"]["ordering_701"]["violations"] == 0
+
+
+def test_1669_sample_audits_and_verifies():
+    sample = navalart._sample_file("freeform1669")
+    report = navalart.summary(sample)
+    assert report["passed"] is True
+    assert report["type_counts"] == {"1669": 1}
+    assert verify.verify_file(sample)["passed"] is True
+    root = ET.parse(sample).getroot()
+    part = next(p for p in root.iter("part") if p.get("id") == "1669")
+    payload = part.find("advancedHullDesign").findtext("payload")
+    assert '"formatVersion":5' in payload.replace(" ", "")

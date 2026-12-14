@@ -61,6 +61,7 @@ navalart summary samples/seam701.na        # 陌生存档定向
 navalart parts --search 船体               # 查原版构件索引
 navalart game info                         # 定位本机游戏（可选）
 navalart sim ap --penetration 400 --thickness 100 --angle 60   # 装甲/穿深复算
+navalart loft hull.obj hull.na --stations 12                   # OBJ 切站放样
 navalart sample --out scratch.na           # 取一份样例试验
 ```
 
@@ -80,6 +81,7 @@ navalart sample --out scratch.na           # 取一份样例试验
 │                                  # mission.md（项目使命与重心）
 ├── tools/sync_kit_docs.py         # 根目录文档 → 技能包快照同步与漂移检查
 ├── samples/                       # minimal.na（0 号）、seam701.na（701 双件）样例
+│                                  # freeform1669.na（1669 样例）
 ├── examples/build_demo_ship.py    # 最小造船示例（可运行）
 ├── tests/                         # Agent 接入层契约测试
 ├── Navalart_Building_Handbook.md  # 建模手册：船体 / 甲板 / 舰桥 / 围板 / 轴舵 / 减件 / 验收

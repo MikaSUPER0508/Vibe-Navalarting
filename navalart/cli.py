@@ -9,6 +9,7 @@
     navalart part 1669                    # 取单个构件详情
     navalart summary FILE                 # 陌生存档快速定向
     navalart verify FILE|DIR ...          # 验收闸门：结构+701朝向/体积+件数上限（支持批量）
+    navalart loft OBJ OUT                 # OBJ 切站放样为 701 或 1669
     navalart game info                    # 定位游戏核心文件（可选）
     navalart render FILE --out DIR        # Blender 离线渲染 0/701 几何（可选）
     navalart sim ap …                     # 装甲/穿深公式复算（离线）
@@ -42,6 +43,9 @@ USAGE = """navalart - NavalArt 存档离线工具
   navalart summary FILE [--out REPORT.json]
   navalart verify PATH [PATH ...] [--forward X Y Z] [--max-parts N]
                   [--no-recursive] [--limit N] [--out REPORT.json]
+                  [--check-seams] [--check-livery] [--check-cables]
+  navalart loft OBJ OUT [--stations N] [--mode 701|1669|both]
+                  [--scale S] [--color HEX] [--armor N] [--gloss N]
   navalart game info [--install PATH] [--hash]
   navalart render FILE --out DIR [--views-json FILE] [--prefix NAME]
                    [--save-blend] [--blender PATH]
@@ -148,11 +152,30 @@ def _verify(rest: list[str]) -> int:
     parser.add_argument("--no-recursive", action="store_true")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out")
+    parser.add_argument("--check-seams", action="store_true",
+                        help="701 跨件顶点近邻检查（容差默认 0.001 m）")
+    parser.add_argument("--seam-tolerance", type=float, default=0.001)
+    parser.add_argument("--seam-band", type=float, default=0.005)
+    parser.add_argument("--check-livery", action="store_true",
+                        help="薄片状 0/701 件必须 ignorePhysics=true")
+    parser.add_argument("--livery-max-thickness", type=float, default=0.02)
+    parser.add_argument("--livery-max-size", type=float, default=3.5)
+    parser.add_argument("--check-cables", action="store_true",
+                        help="细长 0/701 件疑似缆线（应改用 251 号件）")
+    parser.add_argument("--cable-max-diameter", type=float, default=0.05)
+    parser.add_argument("--cable-min-length", type=float, default=1.0)
     args = parser.parse_args(rest)
 
     report = navalart.verify.verify_paths(
         args.paths, forward=tuple(args.forward), max_parts=args.max_parts,
         recursive=not args.no_recursive, limit=args.limit,
+        check_seams=args.check_seams, seam_tolerance=args.seam_tolerance,
+        seam_band=args.seam_band, check_livery=args.check_livery,
+        livery_max_thickness=args.livery_max_thickness,
+        livery_max_size=args.livery_max_size,
+        check_cables=args.check_cables,
+        cable_max_diameter=args.cable_max_diameter,
+        cable_min_length=args.cable_min_length,
     )
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
@@ -172,6 +195,32 @@ def _game(rest: list[str]) -> int:
     args = parser.parse_args(rest)
 
     report = navalart.game.info(args.install, hashes=args.hash)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if report.get("passed") else 1
+
+
+def _loft(rest: list[str]) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="navalart loft")
+    parser.add_argument("obj")
+    parser.add_argument("out")
+    parser.add_argument("--stations", type=int, default=12)
+    parser.add_argument("--mode", choices=["701", "1669", "both"], default="701")
+    parser.add_argument("--scale", type=float, default=1.0)
+    parser.add_argument("--color", default="717C83")
+    parser.add_argument("--armor", type=float, default=20)
+    parser.add_argument("--gloss", type=float, default=0)
+    args = parser.parse_args(rest)
+    try:
+        report = navalart.loft.build_from_obj(
+            args.obj, args.out, stations=args.stations, mode=args.mode,
+            scale=args.scale, color=args.color, armor=args.armor, gloss=args.gloss,
+        )
+    except Exception as exc:  # noqa: BLE001 - 保持 JSON 输出约定
+        print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
+                         ensure_ascii=False, indent=2))
+        return 1
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report.get("passed") else 1
 
@@ -288,6 +337,8 @@ def main(argv=None) -> int:
         return _verify(rest)
     if command == "game":
         return _game(rest)
+    if command == "loft":
+        return _loft(rest)
     if command == "render":
         return _render(rest)
     if command == "sim":

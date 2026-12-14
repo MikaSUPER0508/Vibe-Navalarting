@@ -26,6 +26,8 @@ pytest              # 离线用例，应全绿
 - `navalart publish --candidate … --target … --expected-sha256 … --backup-dir …` — 备份+原子替换
 - `navalart summary FILE` — 陌生存档快速定向
 - `navalart verify FILE|DIR` — 一锤定音验收闸门（结构+701 朝向/体积/上下顺序+件数上限）
+- `navalart verify --check-seams --check-livery --check-cables` — 追加接缝/涂装物理/缆线校验
+- `navalart loft OBJ OUT [--mode 701|1669|both]` — OBJ 切站放样
 - `navalart parts --search 船体` / `navalart part 1669` — 查 667 条原版构件索引
 - `navalart game info` — 定位本机游戏（未装游戏不报错）
 - `navalart render FILE --out DIR` — 用 Blender 渲染 0/701 几何；**人类监督操作时的刚需**
@@ -66,6 +68,7 @@ pytest              # 离线用例，应全绿
 - [NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md](NavalArt_Agent_Kit/navalart-native-shipwright/SKILL.md) — 技能说明
 - [samples/minimal.na](samples/minimal.na) — 0 号单件样例
 - [samples/seam701.na](samples/seam701.na) — 两个 701 件共享截面样例
+- [samples/freeform1669.na](samples/freeform1669.na) — 1669 自由船体样例
 - [examples/build_demo_ship.py](examples/build_demo_ship.py) — 最小可运行造船示例
 
 ## 不做什么
