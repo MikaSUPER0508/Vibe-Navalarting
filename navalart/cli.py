@@ -44,6 +44,8 @@ USAGE = """navalart - NavalArt 存档离线工具
                    [--id-map MAP.json] [--preserve-groups] [--out REPORT.json]
   navalart publish --candidate FILE --target FILE --expected-sha256 HEX
                    --backup-dir DIR [--companion FILE ...] [--out REPORT.json]
+                   [--skip-verify] [--forward X Y Z]
+                   [--check-seams] [--check-livery] [--check-cables] [--check-anchor-chain]
   navalart parts [--search TEXT] [--category CAT] [--purpose TEXT] [--limit N | --all]
   navalart part ID
   navalart summary FILE [--out REPORT.json]
@@ -52,11 +54,11 @@ USAGE = """navalart - NavalArt 存档离线工具
                   [--check-seams] [--check-livery] [--check-cables] [--check-anchor-chain]
   navalart loft OBJ OUT [--stations N] [--mode 701|1669|both]
                   [--method uniform|adaptive|feature] [--tolerance M]
-                  [--layers N]
+                  [--layers N] [--concave] [--asymmetric] [--overwrite]
                   [--scale S] [--color HEX] [--armor N] [--gloss N]
-  navalart place BASE OUT --id ID --instance-id N [--position X Y Z]
+  navalart place BASE OUT --id ID [--instance-id N] [--position X Y Z]
                   [--rotation X Y Z] [--scale X Y Z] [--color HEX] [--gloss G]
-                  [--armor A] [--template SAVE]
+                  [--armor A] [--template SAVE] [--group NAME] [--overwrite]
   navalart batch verify PATH... [--workers N] [--out REPORT.json] [check flags]
   navalart batch loft SRC_DIR OUT_DIR [--workers N] [--pattern GLOB] [loft flags]
   navalart history [--ship NAME] [--out REPORT.json]
@@ -64,7 +66,7 @@ USAGE = """navalart - NavalArt 存档离线工具
   navalart new-case SHIP VERSION [--note TEXT] [--base TEXT] [--from DIR]
                        [--work-root work]
   navalart acceptance CANDIDATE [--base BASE] [--out DIR] [--max-parts N]
-                       [--game-tested NOTE] [--note TEXT]
+                       [--game-tested NOTE] [--game-check NAME ...] [--note TEXT]
                        [--evidence FILE ...]
   navalart version-diff SHIP [--from NAME] [--to NAME] [--saves]
                        [--out REPORT.json] [--markdown REPORT.md]
@@ -259,14 +261,21 @@ def _loft(rest: list[str]) -> int:
     parser.add_argument("--method", choices=["uniform", "adaptive", "feature"], default="uniform")
     parser.add_argument("--tolerance", type=float, default=0.02)
     parser.add_argument("--layers", type=int, default=1,
-                        help="竖直分层数（多层 701 逼近曲面）")
+                        help="竖直分层数（多层 701 / 1669 逼近曲面）")
+    parser.add_argument("--concave", action="store_true",
+                        help="直接用真实网格交线求宽，保留内倾/凹颈等凹特征")
+    parser.add_argument("--asymmetric", action="store_true",
+                        help="保留非对称 X 范围（适合舰桥/岛式上层建筑）")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="允许覆盖已存在的输出 .na 文件")
     args = parser.parse_args(rest)
     try:
         report = navalart.loft.build_from_obj(
             args.obj, args.out, stations=args.stations, mode=args.mode,
             scale=args.scale, color=args.color, armor=args.armor, gloss=args.gloss,
             method=args.method, tolerance=args.tolerance,
-            layers=args.layers,
+            layers=args.layers, overwrite=args.overwrite,
+            asymmetric=args.asymmetric, concave=args.concave,
         )
     except Exception as exc:  # noqa: BLE001 - 保持 JSON 输出约定
         print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
@@ -304,6 +313,8 @@ def _batch(rest: list[str]) -> int:
     loft_parser.add_argument("--method", choices=["uniform", "adaptive", "feature"], default="uniform")
     loft_parser.add_argument("--tolerance", type=float, default=0.02)
     loft_parser.add_argument("--layers", type=int, default=1)
+    loft_parser.add_argument("--concave", action="store_true")
+    loft_parser.add_argument("--asymmetric", action="store_true")
     loft_parser.add_argument("--scale", type=float, default=1.0)
     loft_parser.add_argument("--out-file")
 
@@ -320,7 +331,7 @@ def _batch(rest: list[str]) -> int:
             args.src, args.out, pattern=args.pattern, workers=args.workers,
             stations=args.stations, mode=args.mode, method=args.method,
             tolerance=args.tolerance, scale=args.scale,
-            layers=args.layers,
+            layers=args.layers, concave=args.concave, asymmetric=args.asymmetric,
         )
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out_file if args.action == "loft" else args.out:
@@ -382,6 +393,8 @@ def _acceptance(rest: list[str]) -> int:
     parser.add_argument("--out")
     parser.add_argument("--max-parts", type=int)
     parser.add_argument("--game-tested", help="人类在游戏内实测后的结论记录")
+    parser.add_argument("--game-check", action="append", default=[],
+                        help="按项标记已实测通过的游戏检查（可重复，支持子串匹配如 '加载'、'浮力'）")
     parser.add_argument("--note", default="")
     parser.add_argument("--evidence", action="append", default=[],
                         help="游戏内实测证据（截图/日志等），复制进 acceptance/evidence 并记哈希")
@@ -390,7 +403,7 @@ def _acceptance(rest: list[str]) -> int:
         record = navalart.acceptance.acceptance(
             args.candidate, base=args.base, out_dir=args.out,
             max_parts=args.max_parts, game_tested=args.game_tested, note=args.note,
-            evidence=args.evidence,
+            evidence=args.evidence, game_passed_checks=args.game_check,
         )
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"passed": False, "errors": [f"{type(exc).__name__}: {exc}"]},
@@ -439,7 +452,8 @@ def _place(rest: list[str]) -> int:
     parser.add_argument("base")
     parser.add_argument("out")
     parser.add_argument("--id", dest="part_id", type=int, required=True)
-    parser.add_argument("--instance-id", type=int, required=True)
+    parser.add_argument("--instance-id", type=int, default=None,
+                        help="零件实例号（省略时自动分配为当前最大值 + 1）")
     parser.add_argument("--position", nargs=3, type=float, default=[0.0, 0.0, 0.0])
     parser.add_argument("--rotation", nargs=3, type=float, default=[0.0, 0.0, 0.0])
     parser.add_argument("--scale", nargs=3, type=float, default=[1.0, 1.0, 1.0])
@@ -447,13 +461,20 @@ def _place(rest: list[str]) -> int:
     parser.add_argument("--gloss", type=float, default=0)
     parser.add_argument("--armor", type=float)
     parser.add_argument("--template", help="从该存档取同型号样件作为模板（保留功能字段）")
+    parser.add_argument("--group", help="可选：把新件加入指定名称的编组")
+    parser.add_argument("--overwrite", action="store_true", help="允许覆盖已存在的输出文件")
     args = parser.parse_args(rest)
     try:
+        resolved_id = (
+            navalart.stock.next_instance_id(args.base)
+            if args.instance_id is None else args.instance_id
+        )
         path = navalart.stock.place(
-            args.base, args.out, args.part_id, args.instance_id,
+            args.base, args.out, args.part_id, resolved_id,
             position=tuple(args.position), rotation=tuple(args.rotation),
             scale=tuple(args.scale), color=args.color, gloss=args.gloss,
             armor=args.armor, template=args.template,
+            group=args.group, overwrite=args.overwrite,
         )
         summary = navalart.summary(path)
     except Exception as exc:  # noqa: BLE001
@@ -464,7 +485,7 @@ def _place(rest: list[str]) -> int:
         "passed": summary.get("passed", False),
         "out": str(path),
         "part_id": args.part_id,
-        "instance_id": args.instance_id,
+        "instance_id": resolved_id,
         "parts": summary.get("parts"),
         "type_counts": summary.get("type_counts"),
         "game_runtime_test": False,
@@ -559,6 +580,45 @@ def _skill() -> int:
     return 0 if existing else 1
 
 
+def _publish(rest: list[str]) -> int:
+    import argparse
+
+    if any(flag in rest for flag in ("-h", "--help")):
+        return _kit.module("publish_na").cli(rest)
+
+    gate = argparse.ArgumentParser(add_help=False)
+    gate.add_argument("--skip-verify", action="store_true")
+    gate.add_argument("--forward", nargs=3, type=float, default=[0.0, 0.0, 1.0])
+    gate.add_argument("--check-seams", action="store_true")
+    gate.add_argument("--check-livery", action="store_true")
+    gate.add_argument("--check-cables", action="store_true")
+    gate.add_argument("--check-anchor-chain", action="store_true")
+    gate_args, remaining = gate.parse_known_args(rest)
+
+    if not gate_args.skip_verify:
+        peek = argparse.ArgumentParser(add_help=False)
+        peek.add_argument("--candidate")
+        peek_args, _ = peek.parse_known_args(remaining)
+        if peek_args.candidate:
+            vrep = navalart.verify.verify_file(
+                peek_args.candidate,
+                forward=tuple(gate_args.forward),
+                check_seams=gate_args.check_seams,
+                check_livery=gate_args.check_livery,
+                check_cables=gate_args.check_cables,
+                check_anchor_chain=gate_args.check_anchor_chain,
+            )
+            if not vrep.get("passed"):
+                print(json.dumps({
+                    "passed": False,
+                    "errors": ["Candidate failed verify gate"] + list(vrep.get("errors", [])),
+                    "verify": vrep,
+                    "game_runtime_test": False,
+                }, ensure_ascii=False, indent=2))
+                return 1
+    return _kit.module("publish_na").cli(remaining)
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     _configure_stdout()
@@ -609,7 +669,7 @@ def main(argv=None) -> int:
     if command == "compare":
         return _kit.module("audit_na").cli(["compare", *rest])
     if command == "publish":
-        return _kit.module("publish_na").cli(rest)
+        return _publish(rest)
 
     print(f"未知子命令: {command}\n", file=sys.stderr)
     print(USAGE, file=sys.stderr)

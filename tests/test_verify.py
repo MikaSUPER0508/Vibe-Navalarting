@@ -113,3 +113,57 @@ def test_verify_catches_single_side_inversion(tmp_path):
     report = verify.verify_file(out)
     assert report["passed"] is False
     assert report["checks"]["ordering_701"]["violations"] == 2
+
+
+def test_publish_verify_gate_blocks_bad_701_and_allows_skip(tmp_path, capsys):
+    """publish 默认通过 verify 拦截违规 701；显式 --skip-verify 时才放行。"""
+    import hashlib
+    import json
+    import pytest
+
+    target = tmp_path / "live.na"
+    navalart.sample_preset("minimal", target)
+    expected_sha = hashlib.sha256(target.read_bytes()).hexdigest()
+
+    # 造一个上下颠倒的 701 候选（XML 结构合法，但 verify 必判失败）
+    tree = ET.parse(navalart._sample_file("seam701"))
+    for part in tree.findall("./ship/part"):
+        vd = part.find("vertexData")
+        for x, y in (("a", "c"), ("b", "d"), ("i", "iii"), ("ii", "iv")):
+            for axis in "xyz":
+                kx, ky = x + axis, y + axis
+                vx, vy = vd.get(kx), vd.get(ky)
+                vd.set(kx, vy)
+                vd.set(ky, vx)
+    bad_cand = tmp_path / "bad_701.na"
+    tree.write(bad_cand, encoding="utf-8", xml_declaration=True)
+
+    # Python API 默认拦截
+    with pytest.raises(Exception, match="verify gate"):
+        navalart.publish(bad_cand, target, expected_sha, tmp_path / "bak_api")
+
+    # CLI 默认拦截，不触碰 target，不建备份目录
+    rc = cli.main([
+        "publish",
+        "--candidate", str(bad_cand),
+        "--target", str(target),
+        "--expected-sha256", expected_sha,
+        "--backup-dir", str(tmp_path / "bak_cli_blocked"),
+    ])
+    assert rc == 1
+    assert not (tmp_path / "bak_cli_blocked").exists()
+    out = json.loads(capsys.readouterr().out)
+    assert out["passed"] is False
+    assert out["verify"]["passed"] is False
+
+    # CLI 显式 --skip-verify 可放行
+    rc2 = cli.main([
+        "publish",
+        "--candidate", str(bad_cand),
+        "--target", str(target),
+        "--expected-sha256", expected_sha,
+        "--backup-dir", str(tmp_path / "bak_cli_skip"),
+        "--skip-verify",
+    ])
+    assert rc2 == 0
+    assert (tmp_path / "bak_cli_skip").is_dir()

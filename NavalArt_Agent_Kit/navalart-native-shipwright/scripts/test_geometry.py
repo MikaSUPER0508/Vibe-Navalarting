@@ -33,8 +33,8 @@ class GeometryTests(unittest.TestCase):
         self.assertLessEqual(float(one.find('data').get('heightScale')),1)
 
     def test_cube_actual_F_and_rays(self):
-        vertices = [[1,-1,-1],[-1,-1,-1],[1,1,-1],[-1,1,-1],
-                    [1,-1,1],[-1,-1,1],[1,1,1],[-1,1,1]]
+        vertices = [[1,1,1],[-1,1,1],[1,-1,1],[-1,-1,1],
+                    [1,1,-1],[-1,1,-1],[1,-1,-1],[-1,-1,-1]]
         p = make_vertex_hull(12,vertices)
         v,f = mesh(p)
         self.assertAlmostEqual(volume(v,f),8)
@@ -47,6 +47,15 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(len(np.unique(normals.round(8),axis=0)),6)
         for start in range(0,24,4):
             self.assertTrue(np.allclose(normals[start:start+4],normals[start]))
+
+    def test_701_requires_ab_and_i_ii_in_plus_y_by_default(self):
+        upside_down = [[1,-1,-1],[-1,-1,-1],[1,1,-1],[-1,1,-1],
+                       [1,-1,1],[-1,-1,1],[1,1,1],[-1,1,1]]
+        with self.assertRaises(ValueError):
+            make_vertex_hull(14, upside_down)
+        p = make_vertex_hull(15, upside_down, require_y_up=False)
+        v, f = mesh(p)
+        self.assertAlmostEqual(volume(v, f), 8)
 
     def test_height_clipping_is_real_geometry(self):
         p = make_round_hull(1,[0,0,0],1,[0,0,3],1)

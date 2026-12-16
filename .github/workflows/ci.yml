@@ -32,7 +32,7 @@ jobs:
           python -m pip install pytest numpy
 
       - name: Tracked file count
-        run: git ls-files
+        run: python -c "import subprocess; files = subprocess.check_output(['git', 'ls-files'], text=True).splitlines(); print(f'Tracked files: {len(files)}')"
 
       - name: Run upstream test suite
         run: pytest -q NavalArt_Agent_Kit/navalart-native-shipwright/scripts

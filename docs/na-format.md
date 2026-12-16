@@ -65,9 +65,7 @@
 
 - 16 个坐标：`a/b/c/d`（前向面）与 `i/ii/iii/iv`（对侧面）。原生顶点顺序即
   `a,b,c,d,i,ii,iii,iv`。
-- **上下约定**：A、B 在上，C、D 在下；I、II 在上，III、IV 在下（按 `vertexData`
-  的本地 y 坐标判定）。放置时保持这一顺序，以免上下颠倒；`navalart verify`
-  将其计入 `ordering_701`。
+- **上下约定（默认 `+Y` 方向）**：701 件放置时，**AB 与 I、II 点默认在 `+Y` 方向**（A、B 在上，C、D 在下；I、II 在上，III、IV 在下）。`make_vertex_hull` 默认开启 `require_y_up=True` 强制拦截颠倒；`navalart verify` 同时按 `vertexData` 本地 y 坐标（`ordering_701`）与世界坐标（`inversion_701`）校验。
 - **左右约定**：A、C 在 `+X` 侧，B、D 在 `-X` 侧（I、III 在 `+X`，II、IV 在 `-X`）。
   左右对调会让面绕序反转、签名体积为负；`verify` 会判失败。
 - **硬性要求：ABCD 面朝前**。装船件以当前存档舰艏为前，独立组合件以导出约定的前向为前。

@@ -208,13 +208,32 @@ def make_round_hull(instance_id, point_a, radius_a, point_b, radius_b,
 
 
 def make_vertex_hull(instance_id, vertices, color='717C83', gloss=0,
-                     armor=20, physics=True, decimals=5):
-    """701 from correctly ordered eight world vertices; never convexifies/flips."""
+                     armor=20, physics=True, decimals=5, require_y_up=True):
+    """701 from correctly ordered eight world vertices; never convexifies/flips.
+
+    By default (``require_y_up=True``), enforces the project convention that
+    AB and I/II sit in the +Y direction relative to CD and III/IV.
+    """
     v = np.asarray(vertices,float)
     if v.shape != (8,3) or not np.isfinite(v).all():
         raise ValueError('Expected eight finite xyz vertices in actual F order')
     if volume(v,F)<=1e-10:
         raise ValueError('Wrong winding/zero volume; reorder explicitly, no automatic diagonal changes')
+    if require_y_up:
+        tol = 1e-9
+        pairs_ok = (
+            v[0, 1] >= v[2, 1] - tol and v[1, 1] >= v[3, 1] - tol
+            and v[4, 1] >= v[6, 1] - tol and v[5, 1] >= v[7, 1] - tol
+        )
+        means_ok = (
+            v[:2, 1].mean() >= v[2:4, 1].mean() - tol
+            and v[4:6, 1].mean() >= v[6:8, 1].mean() - tol
+        )
+        if not (pairs_ok and means_ok):
+            raise ValueError(
+                '701 放置约定：AB 与 I/II 点默认在 +Y 方向（高于 CD 与 III/IV）；'
+                '如需例外请显式传 require_y_up=False'
+            )
     center = np.round(v.mean(0),decimals)
     local = np.round(v-center,decimals)
     part = _base(instance_id,701,color,gloss,armor,physics)

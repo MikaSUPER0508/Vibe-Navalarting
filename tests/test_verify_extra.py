@@ -193,3 +193,39 @@ def test_world_ordering_checks_both_ends():
     report = verify._world_ordering(vertices)
     assert report["violated"] is True
     assert "I/II" in report["reason"]
+
+
+def test_seams_vertex_surface_reports_part_b_and_deduplicates_vv(tmp_path):
+    """T 型接缝告警必须携带 part_b；已触发 vertex-vertex 的点不重复计入 vertex-surface。"""
+    geometry = navalart.geometry()
+    main = geometry.make_vertex_hull(1, _base_box_vertices())
+    small = _box_part(geometry, 2, 0.0, 0.4, 0.5, 0.9, 2.0, 2.4)
+    small.find("position").set("y", str(float(small.find("position").get("y", 0)) + 0.003))
+    out = _write_parts([main, small], tmp_path / "t_part_b.na")
+
+    report = verify.verify_file(out, check_seams=True)
+    surface_samples = [s for s in report["checks"]["seams"]["samples"] if s["kind"] == "vertex-surface"]
+    assert surface_samples
+    assert all("part_b" in s and s["part_b"] in (1, 2) for s in surface_samples)
+
+    # 共享截面偏移 3mm：每个角点只应通过 vertex-vertex 报警，不再通过 vertex-surface 重复报警
+    tree = _load_tree()
+    _shift_part(tree, 1, 0.003)
+    out_vv = tmp_path / "vv_dedup.na"
+    tree.write(out_vv, encoding="utf-8", xml_declaration=True)
+    rep_vv = verify.verify_file(out_vv, check_seams=True)
+    assert rep_vv["checks"]["seams"]["near_miss_pairs"] == 4
+    assert all(s["kind"] == "vertex-vertex" for s in rep_vv["checks"]["seams"]["samples"])
+
+
+def test_seams_allow_gap_larger_than_band_still_scans(tmp_path):
+    """seam_allow_gap > seam_band 时，search_band 自动扩大，能统计到 intentional_gap_pairs。"""
+    tree = _load_tree()
+    _shift_part(tree, 1, 0.008)  # 8 mm > 默认 band 5 mm
+    out = tmp_path / "gap8mm.na"
+    tree.write(out, encoding="utf-8", xml_declaration=True)
+
+    rep = verify.verify_file(out, check_seams=True, seam_band=0.005, seam_allow_gap=0.01)
+    assert rep["passed"] is True
+    assert rep["checks"]["seams"]["search_band_m"] == 0.01
+    assert rep["checks"]["seams"]["intentional_gap_pairs"] == 4

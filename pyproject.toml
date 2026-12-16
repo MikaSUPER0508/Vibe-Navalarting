@@ -38,6 +38,9 @@ testpaths = ["tests", "NavalArt_Agent_Kit/navalart-native-shipwright/scripts"]
 pythonpath = ["NavalArt_Agent_Kit/navalart-native-shipwright/scripts"]
 python_files = ["test_*.py"]
 addopts = "-q"
+markers = [
+    "slow: invokes external tools such as Blender (skip with -m 'not slow')",
+]
 
 # 只打包本项目的 navalart 包；仓库里数千个案例脚本不参与打包
 [tool.setuptools.packages.find]

@@ -48,7 +48,7 @@ python examples/build_demo_ship.py demo.na
 硬性规则（不可协商）：
 
 - 701 逐件回读确认 ABCD 朝前、平均前向坐标大于对侧 I–IV。
-- 701 放置时 AB 在上、CD 在下；I、II 在上，III、IV 在下（本地 y 坐标，`verify` 的 `ordering_701`），以免颠倒。
+- 701 放置时 **AB 与 I、II 点默认在 `+Y` 方向**（AB 在上、CD 在下；I、II 在上、III、IV 在下；`make_vertex_hull` 默认校验 `require_y_up=True`，`verify` 校验 `ordering_701` 与 `inversion_701`），以免颠倒。
 - 左右：A、C 在 `+X` 侧，B、D 在 `-X` 侧（I、III 在 `+X`，II、IV 在 `-X`）；左右对调会反转绕序。
 - 701 顶点吸附容差 `0.001 m`。
 - 纯涂装薄片 `ignorePhysics="true"`；承重件沿用自身物理。
@@ -125,7 +125,7 @@ navalart publish --candidate demo.na --target <现场存档> `
 
 ```powershell
 navalart history --ship schlieffen     # 找最新版与各版 STATE.md 标题
-navalart new-case schlieffen 54 --note "下一轮要求" --from work/schlieffen_v53
+navalart new-case schlieffen 54 --note "下一轮要求" --from schlieffen_v53
 ```
 
 新目录自带 `STATE.md` 模板；流程与命名见 [iteration-guide.md](iteration-guide.md)。

@@ -98,3 +98,25 @@ def test_history_check_warns_duplicates_and_missing_state(tmp_path):
     assert report["passed"] is True  # 仅警告
     assert any("多个目录" in w for w in report["warnings"])
     assert any("缺少 STATE.md" in w for w in report["warnings"])
+
+
+def test_acceptance_partial_game_checks_and_table_markdown(tmp_path):
+    """支持按项勾选游戏内实测，且 acceptance.md 以表格渲染检查项。"""
+    from pathlib import Path
+    import navalart
+
+    record = acceptance.acceptance(
+        navalart._sample_file("seam701"),
+        out_dir=tmp_path / "acc",
+        game_tested="已加载，浮力待调",
+        game_passed_checks=["加载"],
+    )
+    assert record["passed"] is True
+    assert record["game_runtime_test"] is True
+    statuses = {item["name"]: item["status"] for item in record["game_checks"]}
+    assert statuses["游戏内加载存档"] == "human-confirmed"
+    assert statuses["浮力与水线"] == "pending"
+    md = Path(record["files"]["markdown"]).read_text(encoding="utf-8")
+    assert "| 检查项 | 结果摘要 |" in md
+    assert "- [x] 游戏内加载存档（human-confirmed）" in md
+    assert "- [ ] 浮力与水线（pending）" in md

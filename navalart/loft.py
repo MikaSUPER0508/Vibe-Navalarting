@@ -54,32 +54,116 @@ def load_obj(path):
 
 
 def _slice_points(vertices, triangles, z):
-    """返回三角面与平面 z=const 的交点列表。"""
-    points = []
-    for triangle in triangles:
+    """返回三角面与平面 z=const 的交点数组（NumPy 向量化实现）。"""
+    import numpy as np
+
+    if len(triangles) == 0:
+        return np.empty((0, 3), dtype=float)
+    tri = vertices[triangles]  # (M, 3, 3)
+    pa = tri.reshape(-1, 3)
+    pb = tri[:, [1, 2, 0], :].reshape(-1, 3)
+    da = pa[:, 2] - z
+    db = pb[:, 2] - z
+    chunks = []
+    on_plane = da == 0.0
+    if on_plane.any():
+        chunks.append(pa[on_plane])
+    cross = (da * db) < 0.0
+    if cross.any():
+        t = (da[cross] / (da[cross] - db[cross]))[:, None]
+        chunks.append(pa[cross] + t * (pb[cross] - pa[cross]))
+    if not chunks:
+        return np.empty((0, 3), dtype=float)
+    return np.vstack(chunks)
+
+
+def _slice_segments(vertices, triangles, z):
+    """返回三角面与平面 z=const 的交线段数组，形状 (K, 2, 2)，存 2D (x, y) 端点。"""
+    import numpy as np
+
+    if len(triangles) == 0:
+        return np.empty((0, 2, 2), dtype=float)
+    tri = vertices[triangles]  # (M, 3, 3)
+    zs = tri[:, :, 2] - z
+    z_min = zs.min(axis=1)
+    z_max = zs.max(axis=1)
+    active = (z_min <= 0.0) & (z_max >= 0.0) & ((z_max - z_min) > 1e-12)
+    if not active.any():
+        return np.empty((0, 2, 2), dtype=float)
+
+    sub_tri = tri[active]
+    sub_z = zs[active]
+    segs = []
+    for t_pts, dz in zip(sub_tri, sub_z):
+        hits = []
         for a, b in ((0, 1), (1, 2), (2, 0)):
-            pa, pb = vertices[triangle[a]], vertices[triangle[b]]
-            da, db = pa[2] - z, pb[2] - z
-            if da == 0:
-                points.append(pa)
-            if da * db < 0:
-                t = da / (da - db)
-                points.append(pa + t * (pb - pa))
-    return points
+            da, db = float(dz[a]), float(dz[b])
+            if da == 0.0:
+                hits.append((float(t_pts[a, 0]), float(t_pts[a, 1])))
+            elif da * db < 0.0:
+                u = da / (da - db)
+                px = float(t_pts[a, 0] + u * (t_pts[b, 0] - t_pts[a, 0]))
+                py = float(t_pts[a, 1] + u * (t_pts[b, 1] - t_pts[a, 1]))
+                hits.append((px, py))
+        # 去重（当平面刚好过一个顶点时可能采到重复点）
+        unique = []
+        for pt in hits:
+            if not any(abs(pt[0] - q[0]) < 1e-9 and abs(pt[1] - q[1]) < 1e-9 for q in unique):
+                unique.append(pt)
+        if len(unique) >= 2:
+            segs.append([unique[0], unique[1]])
+    if not segs:
+        return np.empty((0, 2, 2), dtype=float)
+    return np.asarray(segs, dtype=float)
 
 
-def _half_width_at(points, y, fallback):
-    """用截面凸包在 y 水平上的宽度求半宽；shapely 不可用时回退。"""
+def _x_span_from_segments(segments, y, epsilon=1e-9):
+    """用实际截面线段与水平线 y=const 求交，返回 (x_min, x_max) 或 None（保留凹特征）。"""
+    import numpy as np
+
+    if len(segments) == 0:
+        return None
+    p0 = segments[:, 0, :]
+    p1 = segments[:, 1, :]
+    y0, y1 = p0[:, 1], p1[:, 1]
+    dy = y1 - y0
+    xs = []
+
+    horiz = (np.abs(y0 - y) <= epsilon) & (np.abs(y1 - y) <= epsilon)
+    if horiz.any():
+        xs.append(p0[horiz, 0])
+        xs.append(p1[horiz, 0])
+
+    non_horiz = np.abs(dy) > epsilon
+    cross = non_horiz & (((y0 <= y + epsilon) & (y1 >= y - epsilon)) | ((y1 <= y + epsilon) & (y0 >= y - epsilon)))
+    if cross.any():
+        t = np.clip((y - y0[cross]) / dy[cross], 0.0, 1.0)
+        xs.append(p0[cross, 0] + t * (p1[cross, 0] - p0[cross, 0]))
+
+    if not xs:
+        return None
+    all_x = np.concatenate(xs)
+    return float(all_x.min()), float(all_x.max())
+
+
+def _x_span_from_hull(points, y, fallback_span):
+    """用截面凸包在 y 水平上求 (x_min, x_max)；shapely 不可用时回退。"""
     try:
         from shapely.geometry import LineString, MultiPoint
     except ImportError:  # pragma: no cover - requirements 已包含 shapely
-        return fallback
+        return fallback_span
     hull = MultiPoint([(float(p[0]), float(p[1])) for p in points]).convex_hull
     line = LineString([(-1e9, float(y)), (1e9, float(y))])
     inter = hull.intersection(line)
     if inter.is_empty:
-        return fallback
+        return fallback_span
     min_x, _, max_x, _ = inter.bounds
+    return float(min_x), float(max_x)
+
+
+def _half_width_at(points, y, fallback):
+    """用截面凸包在 y 水平上的宽度求半宽；shapely 不可用时回退。"""
+    min_x, max_x = _x_span_from_hull(points, y, (-fallback, fallback))
     return max(abs(min_x), abs(max_x))
 
 
@@ -96,22 +180,30 @@ def _hull_outline(points, tolerance):
     return None
 
 
-def section_at(vertices, triangles, z, epsilon=1e-6, layers=1, levels=None):
+def section_at(vertices, triangles, z, epsilon=1e-6, layers=1, levels=None,
+               asymmetric=False, concave=False):
     """在给定 z 求截面；无交点或截面退化时返回 None。
 
-    ``layers`` 为竖直分层数：每层给出顶部/底部半宽（梯形），层数越多越贴近曲面。
+    * ``layers``：竖直分层数（每层给出顶部/底部边界，层数越多越贴近曲面）。
+    * ``concave=True``：直接与网格截面线段求交，保留内倾/凹颈等凹特征（不走凸包）。
+    * ``asymmetric=True``：保留真实的 ``(x_min, x_max)``，不强制左右镜像对称。
     """
     import numpy as np
 
     points = _slice_points(vertices, triangles, z)
-    if not points:
+    if len(points) == 0:
         return None
     grid = np.asarray(points, dtype=float)
     y_min, y_max = float(grid[:, 1].min()), float(grid[:, 1].max())
     height = y_max - y_min
     if height <= epsilon:
         return None
-    overall = float(np.abs(grid[:, 0]).max())
+    x_min_all, x_max_all = float(grid[:, 0].min()), float(grid[:, 0].max())
+    overall = max(abs(x_min_all), abs(x_max_all))
+    span_x = x_max_all - x_min_all
+    if (span_x if asymmetric else overall) <= epsilon:
+        return None
+
     explicit_levels = levels is not None
     if levels is None:
         layers = max(1, int(layers))
@@ -121,23 +213,55 @@ def section_at(vertices, triangles, z, epsilon=1e-6, layers=1, levels=None):
         layers = len(levels) - 1
         if layers < 1:
             return None
-    # 先用带状点做兜底，再让凸包求交给出精确半宽
+
     band = height * BAND_RATIO
-    fallback_top = float(np.abs(grid[grid[:, 1] >= y_max - band][:, 0]).max())
-    fallback_bottom = float(np.abs(grid[grid[:, 1] <= y_min + band][:, 0]).max())
-    fallback = max(fallback_top, fallback_bottom)
-    if not explicit_levels and layers == 1:
-        # 单层：沿用带内最大宽度（历史行为，作快速近似）
-        widths = [fallback_top, fallback_bottom]
+    top_pts = grid[grid[:, 1] >= y_max - band]
+    bot_pts = grid[grid[:, 1] <= y_min + band]
+    fb_top_span = (float(top_pts[:, 0].min()), float(top_pts[:, 0].max()))
+    fb_bot_span = (float(bot_pts[:, 0].min()), float(bot_pts[:, 0].max()))
+    overall_span = (x_min_all, x_max_all) if asymmetric else (-overall, overall)
+
+    if not explicit_levels and layers == 1 and not concave:
+        raw_spans = [fb_top_span, fb_bot_span]
     else:
-        # 分层：每个分层点用凸包求交的真实宽度；极点处宽度接近 0，给极小下限避免退化边
-        floor = max(epsilon * 1e3, overall * 0.01)
-        widths = [max(_half_width_at(grid, level, overall), floor) for level in levels]
-    if max(widths) <= epsilon or overall <= epsilon:
+        segments = _slice_segments(vertices, triangles, z) if concave else None
+        raw_spans = []
+        for level in levels:
+            span = None
+            if concave:
+                span = _x_span_from_segments(segments, float(level))
+            if span is None:
+                span = _x_span_from_hull(grid, float(level), overall_span)
+            raw_spans.append(span)
+
+    floor = max(epsilon * 1e3, (span_x * 0.005 if asymmetric else overall * 0.01))
+    spans = []
+    for lo, hi in raw_spans:
+        if asymmetric:
+            if hi - lo < floor * 2:
+                mid = (lo + hi) * 0.5
+                lo, hi = mid - floor, mid + floor
+            spans.append((float(lo), float(hi)))
+        else:
+            hw = max(abs(lo), abs(hi))
+            if explicit_levels or layers > 1 or concave:
+                hw = max(hw, floor)
+            spans.append((-float(hw), float(hw)))
+
+    widths = [max(abs(lo), abs(hi)) for lo, hi in spans]
+    if max(hi - lo for lo, hi in spans) <= epsilon:
         return None
     bands = [
-        {"y_top": float(levels[i]), "y_bottom": float(levels[i + 1]),
-         "top_half_width": float(widths[i]), "bottom_half_width": float(widths[i + 1])}
+        {
+            "y_top": float(levels[i]),
+            "y_bottom": float(levels[i + 1]),
+            "top_half_width": float(widths[i]),
+            "bottom_half_width": float(widths[i + 1]),
+            "top_x_min": float(spans[i][0]),
+            "top_x_max": float(spans[i][1]),
+            "bottom_x_min": float(spans[i + 1][0]),
+            "bottom_x_max": float(spans[i + 1][1]),
+        }
         for i in range(layers)
     ]
     return {
@@ -145,8 +269,12 @@ def section_at(vertices, triangles, z, epsilon=1e-6, layers=1, levels=None):
         "half_width": float(overall),
         "top_half_width": float(widths[0]),
         "bottom_half_width": float(widths[-1]),
+        "x_min": x_min_all,
+        "x_max": x_max_all,
         "y_min": y_min,
         "y_max": y_max,
+        "asymmetric": bool(asymmetric),
+        "concave": bool(concave),
         "bands": bands,
     }
 
@@ -161,11 +289,12 @@ def _section_arrays(vertices, triangles, epsilon=1e-6):
     return z_lo + margin, z_hi - margin
 
 
-def _adaptive_z(vertices, triangles, stations, epsilon, tolerance):
+def _adaptive_z(vertices, triangles, stations, epsilon, tolerance,
+                asymmetric=False, concave=False):
     """按截面偏差递归细分得到的 z 站位列表（降序，含端部内部点）。"""
     z_start, z_end = _section_arrays(vertices, triangles, epsilon)
-    start = section_at(vertices, triangles, z_start, epsilon)
-    end = section_at(vertices, triangles, z_end, epsilon)
+    start = section_at(vertices, triangles, z_start, epsilon, asymmetric=asymmetric, concave=concave)
+    end = section_at(vertices, triangles, z_end, epsilon, asymmetric=asymmetric, concave=concave)
     if start is None or end is None:
         raise ValueError("OBJ 端部截面退化，无法自适应切站")
     z_values = [start["z"], end["z"]]
@@ -175,12 +304,15 @@ def _adaptive_z(vertices, triangles, stations, epsilon, tolerance):
     def section_cached(z):
         key = round(float(z), 9)
         if key not in cache:
-            cache[key] = section_at(vertices, triangles, float(z), epsilon)
+            cache[key] = section_at(vertices, triangles, float(z), epsilon,
+                                    asymmetric=asymmetric, concave=concave)
         return cache[key]
 
     def deviation(left, mid, right):
         t = (mid["z"] - left["z"]) / (right["z"] - left["z"])
         fields = ("top_half_width", "bottom_half_width", "y_min", "y_max")
+        if asymmetric:
+            fields = (*fields, "x_min", "x_max")
         return max(abs(mid[f] - (left[f] + (right[f] - left[f]) * t)) for f in fields)
 
     def refine(left, right):
@@ -199,7 +331,8 @@ def _adaptive_z(vertices, triangles, stations, epsilon, tolerance):
 
 
 def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
-                   method="uniform", tolerance=DEFAULT_TOLERANCE, layers=1):
+                   method="uniform", tolerance=DEFAULT_TOLERANCE, layers=1,
+                   asymmetric=False, concave=False):
     """沿 Z 轴切站，返回截面列表（z 降序，前向 +Z 在前）。
 
     ``method="uniform"``：在内部均匀取 ``stations`` 站；
@@ -207,6 +340,7 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
     ``stations`` 为最大站数，``tolerance`` 为容差（米）；
     ``method="feature"``：先抽取各站截面凸包经 Douglas-Peucker（``tolerance``）简化后的
     特征点，合并为全局水平层位，再用这些真实特征高度分层（层位对齐龙骨/舭折/甲板边等）。
+    ``asymmetric=True`` 保留非对称 X 范围；``concave=True`` 用真实网格交线保留凹特征。
     """
     import numpy as np
 
@@ -220,21 +354,25 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
     if method == "uniform":
         sections = []
         for z in np.linspace(z_start, z_end, int(stations) + 2)[1:-1]:
-            section = section_at(vertices, triangles, float(z), epsilon, layers=layers)
+            section = section_at(vertices, triangles, float(z), epsilon, layers=layers,
+                                 asymmetric=asymmetric, concave=concave)
             if section is not None:
                 sections.append(section)
     elif method == "adaptive":
         sections = []
-        for z in _adaptive_z(vertices, triangles, int(stations), epsilon, tolerance):
-            section = section_at(vertices, triangles, z, epsilon, layers=layers)
+        for z in _adaptive_z(vertices, triangles, int(stations), epsilon, tolerance,
+                             asymmetric=asymmetric, concave=concave):
+            section = section_at(vertices, triangles, z, epsilon, layers=layers,
+                                 asymmetric=asymmetric, concave=concave)
             if section is not None:
                 sections.append(section)
     elif method == "feature":
-        z_values = _adaptive_z(vertices, triangles, int(stations), epsilon, tolerance)
+        z_values = _adaptive_z(vertices, triangles, int(stations), epsilon, tolerance,
+                               asymmetric=asymmetric, concave=concave)
         sampled = []
         for z in z_values:
             points = _slice_points(vertices, triangles, float(z))
-            if not points:
+            if len(points) == 0:
                 continue
             grid = np.asarray(points, dtype=float)
             outline = _hull_outline(grid, tolerance)
@@ -267,7 +405,8 @@ def slice_sections(obj_path, stations=DEFAULT_STATIONS, scale=1.0, epsilon=1e-6,
                 y_max - (global_top - level) / span * own_span
                 for level in merged
             ]
-            section = section_at(vertices, triangles, z, epsilon, levels=station_levels)
+            section = section_at(vertices, triangles, z, epsilon, levels=station_levels,
+                                 asymmetric=asymmetric, concave=concave)
             if section is not None:
                 sections.append(section)
     else:
@@ -291,11 +430,15 @@ def section_quads(section):
     for band in bands:
         top = band["top_half_width"]
         bottom = band["bottom_half_width"]
+        top_x_max = band.get("top_x_max", top)
+        top_x_min = band.get("top_x_min", -top)
+        bot_x_max = band.get("bottom_x_max", bottom)
+        bot_x_min = band.get("bottom_x_min", -bottom)
         y_top = band["y_top"]
         y_bottom = band["y_bottom"]
-        # AB 在上、CD 在下；A/C 在 +X，B/D 在 -X
-        quads.append([[top, y_top, z], [-top, y_top, z],
-                      [bottom, y_bottom, z], [-bottom, y_bottom, z]])
+        # AB 在上（+Y）、CD 在下；A/C 在 +X 侧，B/D 在 -X 侧
+        quads.append([[top_x_max, y_top, z], [top_x_min, y_top, z],
+                      [bot_x_max, y_bottom, z], [bot_x_min, y_bottom, z]])
     return quads
 
 
@@ -335,17 +478,52 @@ def make_freeform1669(instance_id, sections, color="717C83", armor=10):
         raise ValueError("1669 截面范围退化")
 
     shapes = sorted(sections, key=lambda s: s["z"])
-    columns = [
-        {"id": col, "mirrorColumnId": col, "semantic": "None"} for col in range(1, 5)
-    ]
-    rings = []
-    point_id = 1
-    for ring_id, section in enumerate(shapes, start=1):
+
+    def _ring_corners(section):
+        bands = section.get("bands")
+        if bands and len(bands) >= 1:
+            b0 = bands[0]
+            levels = [(
+                b0["y_top"],
+                b0.get("top_x_min", -b0["top_half_width"]),
+                b0.get("top_x_max", b0["top_half_width"]),
+            )]
+            for b in bands:
+                levels.append((
+                    b["y_bottom"],
+                    b.get("bottom_x_min", -b["bottom_half_width"]),
+                    b.get("bottom_x_max", b["bottom_half_width"]),
+                ))
+            # 顺时针绕截面：左上 → 右上 → 沿右舷向下 → 左下 → 沿左舷向上
+            right = [(x_max, y) for y, _, x_max in levels]
+            left = [(x_min, y) for y, x_min, _ in reversed(levels)]
+            return [left[-1], *right, *left[:-1]]
         top = section.get("top_half_width", section.get("half_width"))
         bottom = section.get("bottom_half_width", section.get("half_width"))
         y_top, y_bottom = section["y_max"], section["y_min"]
+        return [(-top, y_top), (top, y_top), (bottom, y_bottom), (-bottom, y_bottom)]
+
+    corner_lists = [_ring_corners(s) for s in shapes]
+    col_counts = {len(c) for c in corner_lists}
+    if len(col_counts) != 1:
+        # 站间层数不一致时退回四角梯形，保证所有 ring 列数相同
+        corner_lists = [
+            [
+                (-s.get("top_half_width", s.get("half_width")), s["y_max"]),
+                (s.get("top_half_width", s.get("half_width")), s["y_max"]),
+                (s.get("bottom_half_width", s.get("half_width")), s["y_min"]),
+                (-s.get("bottom_half_width", s.get("half_width")), s["y_min"]),
+            ]
+            for s in shapes
+        ]
+    col_count = len(corner_lists[0])
+    columns = [
+        {"id": col, "mirrorColumnId": col, "semantic": "None"} for col in range(1, col_count + 1)
+    ]
+    rings = []
+    point_id = 1
+    for ring_id, (section, corners) in enumerate(zip(shapes, corner_lists), start=1):
         z = section["z"]
-        corners = [(-top, y_top), (top, y_top), (bottom, y_bottom), (-bottom, y_bottom)]
         points = []
         for cx, cy in corners:
             points.append({
@@ -369,7 +547,7 @@ def make_freeform1669(instance_id, sections, color="717C83", armor=10):
             "rings": rings,
             "nextPointId": point_id,
             "nextRingId": len(rings) + 1,
-            "nextColumnId": 5,
+            "nextColumnId": col_count + 1,
         },
         "appearance": {
             "deckPaint": dict(paint), "sidePaint": dict(paint),
@@ -394,25 +572,28 @@ def make_freeform1669(instance_id, sections, color="717C83", armor=10):
     return part
 
 
-def write_na(parts, out_path, ship_attrs=None):
-    """把零件列表写成 .na（不覆盖已存在文件）。"""
+def write_na(parts, out_path, ship_attrs=None, overwrite=False):
+    """把零件列表写成 .na（默认不覆盖已存在文件，``overwrite=True`` 时覆盖）。"""
     target = Path(out_path)
     root = ET.Element("root")
     ship = ET.SubElement(root, "ship", **(ship_attrs or {}))
     ship.extend(parts)
-    with target.open("xb") as stream:
+    mode = "wb" if overwrite else "xb"
+    with target.open(mode) as stream:
         ET.ElementTree(root).write(stream, encoding="utf-8", xml_declaration=True)
     return target
 
 
 def build_from_obj(obj_path, out_path=None, stations=DEFAULT_STATIONS, mode="701",
                    scale=1.0, color="717C83", armor=20, gloss=0,
-                   method="uniform", tolerance=DEFAULT_TOLERANCE, layers=1) -> dict:
+                   method="uniform", tolerance=DEFAULT_TOLERANCE, layers=1,
+                   overwrite=False, asymmetric=False, concave=False) -> dict:
     """OBJ → .na 的完整最小流程。``mode`` 取 ``701`` / ``1669`` / ``both``。"""
     if mode not in {"701", "1669", "both"}:
         raise ValueError("mode 必须是 701 / 1669 / both")
     sections = slice_sections(obj_path, stations=stations, scale=scale,
-                              method=method, tolerance=tolerance, layers=layers)
+                              method=method, tolerance=tolerance, layers=layers,
+                              asymmetric=asymmetric, concave=concave)
     parts = []
     if mode in {"701", "both"}:
         parts.extend(loft_701(sections, color=color, armor=armor, gloss=gloss))
@@ -421,7 +602,7 @@ def build_from_obj(obj_path, out_path=None, stations=DEFAULT_STATIONS, mode="701
     if out_path is None:
         return {"sections": len(sections), "parts": len(parts),
                 "mode": mode, "method": method, "sections_data": sections}
-    target = write_na(parts, out_path)
+    target = write_na(parts, out_path, overwrite=overwrite)
     import navalart
 
     return {"out": str(target), "mode": mode, "method": method, "sections": len(sections),

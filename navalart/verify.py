@@ -39,13 +39,19 @@ DEFAULT_ANCHOR_CHAIN_MAX_SIZE = 0.5
 DEFAULT_WORLD_UP_MIN_COS = 0.25
 
 
-def _check_701(part, geometry, forward, tolerance=1e-9, world_up_min_cos=DEFAULT_WORLD_UP_MIN_COS) -> dict:
+def _check_701(part, geometry, forward, tolerance=1e-9, world_up_min_cos=DEFAULT_WORLD_UP_MIN_COS,
+               mesh_cache=None) -> dict:
     """回读一个 701 件：ABCD 朝向、体积、本地上下顺序、世界坐标倒置。"""
     import numpy as np
 
     instance_id = int(part.get("instanceId"))
     try:
-        vertices, faces = geometry.mesh(part)
+        if mesh_cache is not None and instance_id in mesh_cache:
+            vertices, faces = mesh_cache[instance_id]
+        else:
+            vertices, faces = geometry.mesh(part)
+            if mesh_cache is not None:
+                mesh_cache[instance_id] = (vertices, faces)
     except ValueError as exc:
         return {"instanceId": instance_id, "ok": False, "errors": [str(exc)]}
 
@@ -144,7 +150,7 @@ def _world_ordering(vertices, min_cos=DEFAULT_WORLD_UP_MIN_COS) -> dict:
             "cos_up": min(cosines), "reason": None}
 
 
-def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0) -> dict:
+def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0, mesh_cache=None) -> dict:
     """跨件接缝检查：顶点-顶点 + 顶点-三角面（覆盖 T 型接缝）。
 
     支持 0 / 701（1669 无法用 native_geometry 取网格，会记入 unsupported）。
@@ -153,29 +159,38 @@ def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0) -> dict:
     """
     import numpy as np
 
+    search_band = max(float(band), float(allow_gap))
     parts = [part for part in parts_701 if part.get("id") in ("0", "701")]
     unsupported = sorted({part.get("id") for part in parts_701 if part.get("id") not in ("0", "701")})
     meshes = []
     for index, part in enumerate(parts):
+        instance_id = int(part.get("instanceId"))
         try:
-            vertices, faces = geometry.mesh(part)
+            if mesh_cache is not None and instance_id in mesh_cache:
+                vertices, faces = mesh_cache[instance_id]
+            else:
+                vertices, faces = geometry.mesh(part)
+                if mesh_cache is not None:
+                    mesh_cache[instance_id] = (vertices, faces)
         except ValueError:
             continue
-        meshes.append((index, int(part.get("instanceId")), np.asarray(vertices, dtype=float),
+        meshes.append((index, instance_id, np.asarray(vertices, dtype=float),
                        np.asarray(faces, dtype=int)))
 
     # ---------- 顶点-顶点 ----------
     cells: dict[tuple, list] = {}
     for index, _, vertices, _ in meshes:
         for vertex_index, point in enumerate(vertices):
-            key = tuple(np.floor(np.asarray(point) / band).astype(int))
-            cells.setdefault(key, []).append((index, vertex_index, np.asarray(point, dtype=float)))
+            key = tuple(np.floor(point / search_band).astype(int))
+            cells.setdefault(key, []).append((index, vertex_index, point))
 
     offsets = [(dx, dy, dz) for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)]
     coincident = 0
     intentional = 0
     near_miss = []
     seen = set()
+    # 记录已在顶点-顶点阶段判定的 (part_idx, vertex_idx, other_part_idx)，避免顶点-面重复报警
+    vv_handled: set[tuple[int, int, int]] = set()
     for key, bucket in cells.items():
         for (pi, vi, pa) in bucket:
             for dx, dy, dz in offsets:
@@ -192,9 +207,15 @@ def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0) -> dict:
                     distance = float(np.linalg.norm(pa - pb))
                     if distance <= tolerance:
                         coincident += 1
+                        vv_handled.add((pi, vi, pj))
+                        vv_handled.add((pj, vj, pi))
                     elif distance <= allow_gap:
                         intentional += 1
+                        vv_handled.add((pi, vi, pj))
+                        vv_handled.add((pj, vj, pi))
                     elif distance <= band:
+                        vv_handled.add((pi, vi, pj))
+                        vv_handled.add((pj, vj, pi))
                         near_miss.append({
                             "kind": "vertex-vertex",
                             "part_a": int(parts[pi].get("instanceId")),
@@ -211,36 +232,57 @@ def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0) -> dict:
         extent = float((all_points.max(axis=0) - all_points.min(axis=0)).max())
     else:
         extent = 1.0
-    grid = max(float(band), extent / 64.0, 0.1)
+    grid = max(search_band, extent / 64.0, 0.1)
     triangle_cells: dict[tuple, list] = {}
-    triangles = []
+    tri_chunks = []
+    owner_chunks = []
+    base = 0
     for index, _, vertices, faces in meshes:
         world_tris = vertices[faces]  # (n, 3, 3)
-        base = len(triangles)
-        triangles.extend((index, tri) for tri in world_tris)
-        for offset, tri in enumerate(world_tris):
-            low = np.floor((tri.min(axis=0) - band) / grid).astype(int)
-            high = np.floor((tri.max(axis=0) + band) / grid).astype(int)
-            for ix in range(low[0], high[0] + 1):
-                for iy in range(low[1], high[1] + 1):
-                    for iz in range(low[2], high[2] + 1):
-                        triangle_cells.setdefault((ix, iy, iz), []).append(base + offset)
+        if not len(world_tris):
+            continue
+        tri_chunks.append(world_tris)
+        owner_chunks.append(np.full(len(world_tris), index, dtype=int))
+        lows = np.floor((world_tris.min(axis=1) - search_band) / grid).astype(int)
+        highs = np.floor((world_tris.max(axis=1) + search_band) / grid).astype(int)
+        for offset in range(len(world_tris)):
+            lo, hi = lows[offset], highs[offset]
+            tid = base + offset
+            for ix in range(int(lo[0]), int(hi[0]) + 1):
+                for iy in range(int(lo[1]), int(hi[1]) + 1):
+                    for iz in range(int(lo[2]), int(hi[2]) + 1):
+                        triangle_cells.setdefault((ix, iy, iz), []).append(tid)
+        base += len(world_tris)
+
+    tri_array = np.concatenate(tri_chunks, axis=0) if tri_chunks else np.empty((0, 3, 3), dtype=float)
+    tri_owners = np.concatenate(owner_chunks, axis=0) if owner_chunks else np.empty((0,), dtype=int)
 
     surface_coincident = 0
     for index, instance_id, vertices, _ in meshes:
         for vertex_index, point in enumerate(vertices):
-            key = tuple(np.floor(np.asarray(point) / grid).astype(int))
+            key = tuple(np.floor(point / grid).astype(int))
             candidate_ids = triangle_cells.get(key)
             if not candidate_ids:
                 continue
-            candidate_points = [triangles[t] for t in candidate_ids if triangles[t][0] != index]
-            if not candidate_points:
+            cand_arr = np.asarray(candidate_ids, dtype=int)
+            owners = tri_owners[cand_arr]
+            mask = owners != index
+            if not mask.any():
                 continue
-            distances = _point_triangle_distances(
-                np.asarray(point, dtype=float),
-                np.asarray([tri for _, tri in candidate_points], dtype=float),
+            cand_arr = cand_arr[mask]
+            owners = owners[mask]
+            # 排除已在顶点-顶点阶段处理过的同一目标件，防止重复计数/误报
+            keep = np.array(
+                [(index, vertex_index, int(owner)) not in vv_handled for owner in owners],
+                dtype=bool,
             )
-            distance = float(distances.min())
+            if not keep.any():
+                continue
+            cand_arr = cand_arr[keep]
+            owners = owners[keep]
+            distances = _point_triangle_distances(point, tri_array[cand_arr])
+            min_idx = int(np.argmin(distances))
+            distance = float(distances[min_idx])
             if distance <= tolerance:
                 surface_coincident += 1
             elif distance <= allow_gap:
@@ -250,6 +292,7 @@ def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0) -> dict:
                     "kind": "vertex-surface",
                     "part_a": instance_id,
                     "vertex_a": vertex_index,
+                    "part_b": int(parts[int(owners[min_idx])].get("instanceId")),
                     "distance_m": round(distance, 6),
                 })
     return {
@@ -257,6 +300,7 @@ def _seam_report(parts_701, geometry, tolerance, band, allow_gap=0.0) -> dict:
         "tolerance_m": tolerance,
         "band_m": band,
         "allow_gap_m": allow_gap,
+        "search_band_m": search_band,
         "coincident_pairs": coincident,
         "surface_coincident_pairs": surface_coincident,
         "intentional_gap_pairs": intentional,
@@ -334,7 +378,7 @@ def _geometry_parts(parts, geometry):
 
 
 def _livery_report(parts, geometry, max_thickness, max_size, min_y=0.0,
-                   armor_limits=None, volume_limits=None) -> dict:
+                   armor_limits=None, volume_limits=None, geom_parts=None) -> dict:
     """疑似纯涂装薄片：薄、尺寸受限、装甲薄、高于水线、体积不超过上限。
 
     这些边界来自项目笔记里彼得罗的筛选口径（其他船可按需调整）。
@@ -343,7 +387,8 @@ def _livery_report(parts, geometry, max_thickness, max_size, min_y=0.0,
     volume_limits = volume_limits or DEFAULT_LIVERY_MAX_VOLUME
     violations = []
     details = []
-    for part, dims in _geometry_parts(parts, geometry):
+    items = geom_parts if geom_parts is not None else _geometry_parts(parts, geometry)
+    for part, dims in items:
         part_type = int(part.get("id") or 0)
         armor_element = part.find("armor")
         armor = None
@@ -378,16 +423,17 @@ def _livery_report(parts, geometry, max_thickness, max_size, min_y=0.0,
             "violations": violations, "details": details[:20], "candidates_checked": len(parts)}
 
 
-def _cable_report(parts, geometry, max_diameter, min_length) -> dict:
+def _cable_report(parts, geometry, max_diameter, min_length, geom_parts=None) -> dict:
     candidates = []
-    for part, dims in _geometry_parts(parts, geometry):
+    items = geom_parts if geom_parts is not None else _geometry_parts(parts, geometry)
+    for part, dims in items:
         if dims[0] <= max_diameter and dims[1] <= max_diameter and dims[2] >= min_length:
             candidates.append(int(part.get("instanceId")))
     return {"enabled": True, "max_diameter_m": max_diameter, "min_length_m": min_length,
             "candidates": candidates}
 
 
-def _anchor_chain_report(parts, geometry, min_group, max_size, stock_chain_ids) -> dict:
+def _anchor_chain_report(parts, geometry, min_group, max_size, stock_chain_ids, geom_parts=None) -> dict:
     """疑似用 0/701 小件堆砌的锚链：按尺寸聚类，重复数量达到阈值的簇判为候选。
 
     这是启发式：只统计重复的小尺寸 0/701 件（最大边 ≤ ``max_size``，同尺寸簇
@@ -398,7 +444,8 @@ def _anchor_chain_report(parts, geometry, min_group, max_size, stock_chain_ids) 
     for part in parts:
         if part.get("id") in {str(i) for i in stock_chain_ids}:
             stock_chain += 1
-    for part, dims in _geometry_parts(parts, geometry):
+    items = geom_parts if geom_parts is not None else _geometry_parts(parts, geometry)
+    for part, dims in items:
         if dims[2] > max_size:
             continue
         key = tuple(round(float(v), 2) for v in dims)
@@ -447,7 +494,8 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
 
     parts_701 = [part for part in model.parts.values() if part.get("id") == "701"]
     parts_livery = [part for part in model.parts.values() if part.get("id") in ("0", "701")]
-    checked = [_check_701(part, geometry, forward) for part in parts_701]
+    mesh_cache = {}
+    checked = [_check_701(part, geometry, forward, mesh_cache=mesh_cache) for part in parts_701]
     violations = [item for item in checked if not item["ok"]]
     ordering_violations = sum(
         1 for item in checked if (item.get("ordering") or {}).get("ok") is False
@@ -468,7 +516,7 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
 
     if check_seams:
         seams = _seam_report(list(model.parts.values()), geometry, seam_tolerance,
-                             seam_band, allow_gap=seam_allow_gap)
+                             seam_band, allow_gap=seam_allow_gap, mesh_cache=mesh_cache)
         checks["seams"] = seams
         if seams["near_miss_pairs"]:
             errors.append(
@@ -476,12 +524,17 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
                 f"允许缝隙 {seam_allow_gap} m）"
             )
 
+    geom_parts = None
+    if check_livery or check_cables or check_anchor_chain:
+        geom_parts = _geometry_parts(parts_livery, geometry)
+
     if check_livery:
         livery = _livery_report(
             parts_livery, geometry, livery_max_thickness, livery_max_size,
             min_y=livery_min_y,
             armor_limits={0: livery_max_armor_0, 701: livery_max_armor_701},
             volume_limits={0: livery_max_volume_0, 701: livery_max_volume_701},
+            geom_parts=geom_parts,
         )
         checks["livery_physics"] = livery
         if livery["violations"]:
@@ -490,7 +543,8 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
             )
 
     if check_cables:
-        cables = _cable_report(parts_livery, geometry, cable_max_diameter, cable_min_length)
+        cables = _cable_report(parts_livery, geometry, cable_max_diameter, cable_min_length,
+                               geom_parts=geom_parts)
         checks["cables"] = cables
         if cables["candidates"]:
             errors.append(f"细长 0/701 件疑似缆线，应改用原版 251 号件: {cables['candidates'][:10]}")
@@ -498,7 +552,8 @@ def verify_file(path, forward=DEFAULT_FORWARD, max_parts=None, *,
     if check_anchor_chain:
         all_parts = list(model.parts.values())
         anchor_chain = _anchor_chain_report(
-            all_parts, geometry, anchor_chain_min_group, anchor_chain_max_size, STOCK_CHAIN_IDS
+            all_parts, geometry, anchor_chain_min_group, anchor_chain_max_size, STOCK_CHAIN_IDS,
+            geom_parts=geom_parts,
         )
         checks["anchor_chain"] = anchor_chain
         if anchor_chain["candidates"]:

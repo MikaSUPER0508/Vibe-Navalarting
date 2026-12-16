@@ -44,8 +44,21 @@ def test_cli_render_degrades_without_blender(monkeypatch, tmp_path, capsys):
     capsys.readouterr()
 
 
+@pytest.mark.slow
 @pytest.mark.skipif(navalart.render.find_blender() is None, reason="本机未安装 Blender")
 def test_real_blender_render_produces_previews(tmp_path):
-    report = navalart.render.render(navalart.fixture_path(), tmp_path / "out", timeout=300)
+    import xml.etree.ElementTree as ET
+
+    # 同时验证带 '!' 后缀的合法颜色值不会导致渲染报错
+    tree = ET.parse(navalart.fixture_path())
+    part = tree.getroot().find("./ship/part")
+    color = part.find("color")
+    if color is None:
+        color = ET.SubElement(part, "color", hex="717C83!", gloss="0")
+    else:
+        color.set("hex", color.get("hex", "717C83").rstrip("!") + "!")
+    sample = tmp_path / "bang_color.na"
+    tree.write(sample, encoding="utf-8", xml_declaration=True)
+    report = navalart.render.render(sample, tmp_path / "out", timeout=300)
     assert report["passed"] is True, report
     assert report["previews"], "渲染应输出预览图"

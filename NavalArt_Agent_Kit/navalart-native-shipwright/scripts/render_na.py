@@ -78,9 +78,11 @@ def main():
         ob = bpy.data.objects.new(str(part.get('instanceId')),data)
         bpy.context.collection.objects.link(ob)
         node = part.find('color')
-        h = node.get('hex','808080') if node is not None else '808080'
-        if not re.fullmatch(r'[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?',h):
+        raw_hex = node.get('hex','808080') if node is not None else '808080'
+        m_hex = re.fullmatch(r'([0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?)!?',raw_hex)
+        if not m_hex:
             raise ValueError('Unsupported color hex for '+str(part.get('instanceId')))
+        h = m_hex.group(1)
         mat = bpy.data.materials.get(h) or bpy.data.materials.new(h)
         mat.diffuse_color = (*[int(h[i:i+2],16)/255 for i in (0,2,4)],1)
         ob.data.materials.append(mat)

@@ -29,7 +29,7 @@ DEFAULT_CHECKS = {
 
 def acceptance(candidate, base=None, out_dir=None, max_parts=None,
                game_tested=None, note="", forward=(0.0, 0.0, 1.0),
-               checks=None, evidence=()) -> dict:
+               checks=None, evidence=(), game_passed_checks=None) -> dict:
     """生成验收记录。返回报告 dict（同时写文件）。"""
     from . import verify
     from . import __version__ as _version
@@ -67,6 +67,23 @@ def acceptance(candidate, base=None, out_dir=None, max_parts=None,
             "sha256": digest, "size": destination.stat().st_size,
         })
     generated = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    passed_filters = [str(item).strip() for item in (game_passed_checks or ()) if str(item).strip()]
+
+    def _is_confirmed(check_name: str) -> bool:
+        if not game_tested and not passed_filters:
+            return False
+        if not passed_filters:
+            return bool(game_tested)
+        return any(f in check_name for f in passed_filters)
+
+    game_check_items = [
+        {"name": name,
+         "status": "human-confirmed" if _is_confirmed(name) else "pending",
+         "confirmed_at": generated if _is_confirmed(name) else None}
+        for name in GAME_CHECKS
+    ]
+    any_game_confirmed = any(item["status"] == "human-confirmed" for item in game_check_items)
+
     record = {
         "passed": passed,
         "generated_at": generated,
@@ -77,13 +94,9 @@ def acceptance(candidate, base=None, out_dir=None, max_parts=None,
         "type_counts": offline.get("type_counts"),
         "offline": offline,
         "compare": compare_report,
-        "game_runtime_test": bool(game_tested),
+        "game_runtime_test": bool(game_tested) or any_game_confirmed,
         "game_test_note": game_tested,
-        "game_checks": [
-            {"name": name, "status": "human-confirmed" if game_tested else "pending",
-             "confirmed_at": generated if game_tested else None}
-            for name in GAME_CHECKS
-        ],
+        "game_checks": game_check_items,
         "evidence": evidence_records,
         "note": note,
     }
@@ -109,9 +122,16 @@ def render_markdown(record: dict) -> str:
         "## 离线验收",
         "",
         f"- **passed**: `{str(record.get('passed')).lower()}`",
-        "- 检查项：" + json.dumps(offline.get("checks", {}), ensure_ascii=False)[:1200],
         "",
+        "| 检查项 | 结果摘要 |",
+        "|---|---|",
     ]
+    for check_name, check_val in (offline.get("checks") or {}).items():
+        summary_str = json.dumps(check_val, ensure_ascii=False)
+        if len(summary_str) > 200:
+            summary_str = summary_str[:197] + "…"
+        lines.append(f"| `{check_name}` | `{summary_str}` |")
+    lines.append("")
     if offline.get("errors"):
         lines += ["- 错误："] + [f"  - {e}" for e in offline["errors"]]
     if record.get("compare") is not None:

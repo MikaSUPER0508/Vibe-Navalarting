@@ -94,8 +94,18 @@ def compare(base, candidate, **kwargs) -> dict:
     return _kit.module("audit_na").compare_na(base, candidate, **kwargs)
 
 
-def publish(candidate, target, expected_sha256, backup_dir, companions=()) -> dict:
-    """备份 + 原子替换现场存档。要求调用方先记录 ``expected_sha256``。"""
+def publish(candidate, target, expected_sha256, backup_dir, companions=(), *,
+            verify_candidate=True, verify_kwargs=None) -> dict:
+    """备份 + 原子替换现场存档。要求调用方先记录 ``expected_sha256``。
+
+    默认先通过 ``navalart.verify.verify_file`` 闸门（结构 + 701 朝向/上下/体积）；
+    确需跳过时显式传 ``verify_candidate=False``。
+    """
+    if verify_candidate:
+        report = verify.verify_file(candidate, **(verify_kwargs or {}))
+        if not report.get("passed"):
+            audit_err = _kit.module("audit_na").AuditError
+            raise audit_err("Candidate failed verify gate: " + "; ".join(report.get("errors", [])))
     return _kit.module("publish_na").publish(
         candidate, target, expected_sha256, backup_dir, companions
     )

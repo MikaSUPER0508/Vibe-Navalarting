@@ -257,3 +257,83 @@ def test_feature_levels_are_scaled_into_each_station_range(tmp_path):
         for band in section["bands"]:
             assert band["y_top"] <= section["y_max"] + 1e-6
             assert band["y_bottom"] >= section["y_min"] - 1e-6
+
+
+def test_1669_uses_multilayer_bands_and_overwrite(tmp_path):
+    """layers > 1 时 1669 轮廓列数应为 2*(layers+1)；overwrite=True 允许覆盖已有输出。"""
+    import json
+    import xml.etree.ElementTree as ET
+
+    obj = tmp_path / "box.obj"
+    obj.write_text(
+        "v -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\n"
+        "v -1 -1 10\nv 1 -1 10\nv 1 1 10\nv -1 1 10\n"
+        "f 1 2 3\nf 1 3 4\nf 5 7 6\nf 5 8 7\nf 1 6 2\nf 1 5 6\n"
+        "f 2 7 3\nf 2 6 7\nf 3 8 4\nf 3 7 8\nf 4 5 1\nf 4 8 5\n",
+        encoding="ascii",
+    )
+    out = tmp_path / "hull1669.na"
+    rep = loft.build_from_obj(obj, out, stations=4, mode="1669", layers=4)
+    assert rep["passed"] is True
+    root = ET.parse(out).getroot()
+    payload = json.loads(root.find("./ship/part/advancedHullDesign/payload").text)
+    assert len(payload["shape"]["columns"]) == 10
+    assert all(len(r["points"]) == 10 for r in payload["shape"]["rings"])
+
+    # 默认拒绝覆盖，显式 overwrite=True 可覆盖
+    with pytest.raises(FileExistsError):
+        loft.build_from_obj(obj, out, stations=4, mode="1669", layers=2)
+    rep2 = loft.build_from_obj(obj, out, stations=4, mode="1669", layers=2, overwrite=True)
+    assert rep2["passed"] is True
+    payload2 = json.loads(ET.parse(out).getroot().find("./ship/part/advancedHullDesign/payload").text)
+    assert len(payload2["shape"]["columns"]) == 6
+
+
+def test_concave_loft_preserves_hourglass_waist(tmp_path):
+    """凹截面（沙漏形，中部 y=0 收腰至 ±0.5，上下为 ±2.0）：concave=True 应保留真实收腰宽度。"""
+    # 6 点闭合截面沿 z=0..10 挤出
+    profile = [(-2.0, 1.0), (2.0, 1.0), (0.5, 0.0), (2.0, -1.0), (-2.0, -1.0), (-0.5, 0.0)]
+    n = len(profile)
+    lines = []
+    for z in (0.0, 10.0):
+        for x, y in profile:
+            lines.append(f"v {x} {y} {z}")
+    for i in range(n):
+        j = (i + 1) % n
+        lines.append(f"f {i + 1} {j + 1} {n + j + 1}")
+        lines.append(f"f {i + 1} {n + j + 1} {n + i + 1}")
+    obj = tmp_path / "hourglass.obj"
+    obj.write_text("\n".join(lines), encoding="ascii")
+
+    convex_sec = loft.slice_sections(obj, stations=3, layers=2, concave=False)[1]
+    concave_sec = loft.slice_sections(obj, stations=3, layers=2, concave=True)[1]
+    # 中间层界在 y=0 处：凸包会膨胀到 2.0，真实凹截面应为 0.5
+    assert convex_sec["bands"][0]["bottom_half_width"] > 1.8
+    assert abs(concave_sec["bands"][0]["bottom_half_width"] - 0.5) < 0.05
+
+    out = tmp_path / "hourglass.na"
+    rep = loft.build_from_obj(obj, out, stations=4, layers=2, concave=True)
+    assert rep["passed"] is True
+
+
+def test_asymmetric_loft_preserves_offset_island(tmp_path):
+    """非对称舰桥（完全位于右舷 x∈[2,4]）：asymmetric=True 应保留真实偏移，不镜像扩张。"""
+    obj = tmp_path / "island.obj"
+    obj.write_text(
+        "v 2 0 0\nv 4 0 0\nv 4 2 0\nv 2 2 0\n"
+        "v 2 0 6\nv 4 0 6\nv 4 2 6\nv 2 2 6\n"
+        "f 1 2 3\nf 1 3 4\nf 5 7 6\nf 5 8 7\nf 1 6 2\nf 1 5 6\n"
+        "f 2 7 3\nf 2 6 7\nf 3 8 4\nf 3 7 8\nf 4 5 1\nf 4 8 5\n",
+        encoding="ascii",
+    )
+    out = tmp_path / "island.na"
+    rep = loft.build_from_obj(obj, out, stations=3, layers=2, asymmetric=True, concave=True)
+    assert rep["passed"] is True
+    import xml.etree.ElementTree as ET
+    import navalart
+
+    geom = navalart.geometry()
+    for part in ET.parse(out).getroot().findall("./ship/part"):
+        v, _ = geom.mesh(part)
+        assert float(v[:, 0].min()) >= 1.99
+        assert float(v[:, 0].max()) <= 4.01

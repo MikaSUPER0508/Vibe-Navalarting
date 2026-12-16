@@ -103,3 +103,39 @@ def test_cli_place(tmp_path, capsys):
     assert code == 0
     assert navalart.summary(out)["type_counts"] == {"0": 1, "1148": 1}
     capsys.readouterr()
+
+
+def test_place_auto_id_group_and_overwrite(tmp_path, capsys):
+    import json
+    import xml.etree.ElementTree as ET
+
+    base = navalart.copy_fixture(tmp_path / "base.na")
+    out = tmp_path / "out_auto.na"
+    # minimal.na 含 instanceId=2，自动分配应为 3
+    code = cli.main(["place", str(base), str(out), "--id", "1148", "--group", "deck_fittings"])
+    assert code == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["instance_id"] == 3
+    root = ET.parse(out).getroot()
+    groups = {g.get("name"): g.get("ids") for g in root.findall("./ship/partGroups/group")}
+    assert groups["deck_fittings"] == "3"
+
+    # overwrite=True 允许覆盖已有输出
+    code2 = cli.main(["place", str(base), str(out), "--id", "1148", "--overwrite"])
+    assert code2 == 0
+    capsys.readouterr()
+
+
+def test_make_cable_251_builds_valid_rope_part(tmp_path):
+    base = navalart.copy_fixture(tmp_path / "base.na")
+    cable = stock.make_cable_251(100, (0, 4, 5), (2, 4.5, 6), diameter=0.04, sides=12)
+    assert cable.get("id") == "251"
+    rope = cable.find("rope")
+    assert rope is not None
+    assert rope.get("startX") == "0" and rope.get("endX") == "2"
+    assert rope.get("diameter") == "0.04" and rope.get("sides") == "12"
+    out = tmp_path / "with_cable.na"
+    stock.append(base, [cable], out, group="rigging")
+    summary = navalart.summary(out)
+    assert summary["passed"] is True
+    assert summary["type_counts"] == {"0": 1, "251": 1}
