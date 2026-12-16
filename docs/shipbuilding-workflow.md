@@ -111,7 +111,7 @@ navalart publish --candidate demo.na --target <现场存档> `
 
 | 项目 | 位置 |
 |---|---|
-| 施里芬当前迭代 | `schlieffen_v53/` |
+| 施里芬当前迭代 | `work/schlieffen_v53/` |
 | 历史案例（只查不通读） | `work/<case>/STATE.md` |
 | 参考存档与交付 | `outputs/`（成品本地留存，不入库） |
 | 原版零件选型与放置 | `navalart parts --purpose …` 查数据集；`navalart place BASE OUT --id … --instance-id …` 或 `navalart.stock.make/append`；功能件用 `--template` 从现有存档取样件 |
@@ -125,7 +125,7 @@ navalart publish --candidate demo.na --target <现场存档> `
 
 ```powershell
 navalart history --ship schlieffen     # 找最新版与各版 STATE.md 标题
-navalart new-case schlieffen 54 --note "下一轮要求" --from schlieffen_v53
+navalart new-case schlieffen 54 --note "下一轮要求" --from work/schlieffen_v53
 ```
 
 新目录自带 `STATE.md` 模板；流程与命名见 [iteration-guide.md](iteration-guide.md)。

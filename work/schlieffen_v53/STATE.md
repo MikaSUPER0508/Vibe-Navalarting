@@ -12,7 +12,7 @@
 
 ## 续做
 
-- 下一版使用 `navalart new-case schlieffen 54 --from schlieffen_v53` 接续；
+- 下一版使用 `navalart new-case schlieffen 54 --from work/schlieffen_v53` 接续；
 - 候选写回前通过 `navalart verify <候选.na> --check-seams --check-livery --check-cables` 与 Blender 渲染复核。
 
 ## 验收

@@ -14,7 +14,7 @@ navalart version-diff schlieffen --from schlieffen_v52 --to schlieffen_v53 --sav
 ```
 
 输出包含每版的目录、主/次版本号、后缀、是否有 `STATE.md` 及标题。最新版在
-`latest` 字段；当前迭代目录可能在仓库根（如 `schlieffen_v53/`），旧版本在 `work/`。
+`latest` 字段；所有单舰版本目录统一放在 `work/` 下，根目录不再散放单舰目录或单舰文档。
 
 ## 接续一版的固定流程
 
@@ -47,7 +47,7 @@ navalart new-case alaska 40 --note "补细节，件数上限 3500" `
 | `<ship>_v<major>` | `alaska_v40` | 主版本 |
 | `<ship>_v<major>_<minor>` | `los_angeles_v6_4` | 版内迭代（小数版本） |
 | `<ship>_v<major>_<desc>` | `petro_v11_refine_20261121` | 带说明/日期后缀 |
-| 根目录同名目录 | `schlieffen_v53/` | 当前进行中的迭代 |
+| `work/<ship>_v<major>` | `work/schlieffen_v53/` | 当前进行中的迭代（同样统一放在 `work/`） |
 
 `work/` 下的旧目录是历史归档（见 `docs/repo-index.md`），**只查不通读**；新版本不要覆盖旧目录。
 

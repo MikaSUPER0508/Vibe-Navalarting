@@ -21,12 +21,12 @@
 | `NavalArt_Agent_Kit/` | 技能包 | `SKILL.md` + `references/` + `scripts/`；根目录文档的**快照**也在这里 |
 | `Navalart_Building_Handbook.md`、`Navalart_Project_Notes.md`、`Navalart_Livery_Study.md`、`Navalart_Stock_Construction_Parts.csv` | **根目录权威资料** | 改内容改这里，再跑 `python tools/sync_kit_docs.py --write` |
 
-## 工作区（当前迭代）
+## 工作区（按船归档在 `work/`，根目录不放单舰文件）
 
 | 位置 | 说明 |
 |---|---|
-| `schlieffen_v53/` | 当前迭代工作目录：构建脚本、审计脚本、候选 `.na`（存档本地留存，不入库） |
-| 根目录的 4 篇项目指导 | `希尔德布兰德_…评估.md`、`施里芬 NavalArt 构造指导.md`、`施里芬_V33_工程指令书.md`、`继续工作.md` |
+| `work/schlieffen_v53/` | 施里芬当前迭代工作目录：构建脚本、审计脚本、STATE.md、候选 `.na`（存档本地留存，不入库） |
+| `work/ship_docs/` | 单舰指导与历史交接文档（希尔德布兰德评估、施里芬构造指导/V33 指令书、圣文森特继续工作记录；通用经验已提炼至根目录手册） |
 
 ## 历史归档（只查，不通读）
 

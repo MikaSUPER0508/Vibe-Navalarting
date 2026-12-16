@@ -103,9 +103,8 @@ navalart sample --out scratch.na           # 取一份样例试验
 │       ├── SKILL.md
 │       ├── references/            # 建模、格式、弹药、历史案例等分主题资料
 │       └── scripts/               # audit_na / native_geometry / publish_na / render_na + 测试
-├── work/                          # 逐版本施工目录（每个 case 一套脚本与记录）
-├── outputs/                       # 阶段性交付（存档与预览图本地留存，不进 git）
-└── schlieffen_v53/                # 当前迭代工作区
+├── work/                          # 逐船/逐版本施工目录与单舰文档（ship_docs/、schlieffen_v53/ 等）
+└── outputs/                       # 阶段性交付（存档与预览图本地留存，不进 git）
 ```
 
 ## 快速开始
