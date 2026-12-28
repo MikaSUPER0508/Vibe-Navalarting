@@ -2,8 +2,8 @@
 
 ![CI](https://github.com/MikaSUPER0508/Vibe-Navalarting/actions/workflows/ci.yml/badge.svg)
 
-AI 这东西其实挺好的，大幅度地缩小了人和人之间的差距。很多信息差，很多能力上的差距，都能用 AI 来抹平
-至于有些人不愿意接受 AI，那就是人的问题了
+
+有些人不愿意接受 AI，那是人的问题
 
 NavalArt 原生船体、上层结构与组合件的**制作方法库 + 离线验证工具链**。
 
