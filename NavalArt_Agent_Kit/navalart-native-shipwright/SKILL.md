@@ -104,3 +104,5 @@ python -X utf8 scripts/publish_na.py --candidate CANDIDATE.na --target TARGET.na
 锈迹、流挂和局部磨损按[锈迹制作与验收](references/project/docs/锈迹制作与验收.md)执行。源点与排水方向先确定，投影限于承重外板白名单，分区色片共边，保留 seed、厚度及实例映射。
 
 独立吊机、支承、平台栏杆与整组装配读[吊机装配](references/project/docs/独立吊机与结构装配.md)。翼形徽章及浅浮雕读[浮雕制作](references/project/docs/浮雕与徽章制作.md)。先确认成员、安装基准和壳面白名单，几何、引用、物理与实机效果分别回读验收。
+
+[桅杆](references/project/docs/桅杆制作与验收.md)先定主轴与层级平台，后装梯道和索具。[烟囱与帽体](references/project/docs/烟囱与烟囱帽.md)保留烟道和原功能组件。[炮塔贴片](references/project/docs/炮塔贴片涂装.md)先确认回转、俯仰变换和绑定，小样实机验证后扩展，不能以静态贴合替代运动验收。

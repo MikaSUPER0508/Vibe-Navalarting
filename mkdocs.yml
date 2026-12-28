@@ -21,6 +21,8 @@ plugins:
 nav:
   - 首页: index.md
   - 船体与结构:
+      - 桅杆制作与验收: docs/桅杆制作与验收.md
+      - 烟囱与烟囱帽: docs/烟囱与烟囱帽.md
       - 独立吊机与结构装配: docs/独立吊机与结构装配.md
       - 浮雕与徽章: docs/浮雕与徽章制作.md
       - 甲板与勾边: docs/甲板与勾边.md
@@ -29,6 +31,7 @@ nav:
       - 验收模板: docs/船体与锚洞指南/验收模板.md
       - USD 与 HD: docs/USD-HD.md
   - 表面与物理:
+      - 炮塔贴片涂装: docs/炮塔贴片涂装.md
       - 锈迹制作与验收: docs/锈迹制作与验收.md
       - 装甲盒构造与验收: docs/装甲盒构造与验收.md
       - 曲面涂装: Navalart_Livery_Study.md
