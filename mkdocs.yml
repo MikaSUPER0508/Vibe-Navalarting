@@ -21,6 +21,7 @@ plugins:
 nav:
   - 首页: index.md
   - 船体与结构:
+      - 甲板与勾边: docs/甲板与勾边.md
       - 建模手册: Navalart_Building_Handbook.md
       - 分站与锚洞: docs/船体与锚洞指南/指南.md
       - 验收模板: docs/船体与锚洞指南/验收模板.md
