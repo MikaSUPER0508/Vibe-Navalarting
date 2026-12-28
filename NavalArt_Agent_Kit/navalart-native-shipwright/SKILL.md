@@ -102,3 +102,5 @@ python -X utf8 scripts/publish_na.py --candidate CANDIDATE.na --target TARGET.na
 装甲盒几何验收运行 scripts/check_armor.py SAVE MANIFEST --out REPORT。清单明确截面孔环、定向厚度和球形净空探针；法向与包络覆盖由构造脚本提供。报告中的采样通过不能证明未采样区域。
 
 锈迹、流挂和局部磨损按[锈迹制作与验收](references/project/docs/锈迹制作与验收.md)执行。源点与排水方向先确定，投影限于承重外板白名单，分区色片共边，保留 seed、厚度及实例映射。
+
+独立吊机、支承、平台栏杆与整组装配读[吊机装配](references/project/docs/独立吊机与结构装配.md)。翼形徽章及浅浮雕读[浮雕制作](references/project/docs/浮雕与徽章制作.md)。先确认成员、安装基准和壳面白名单，几何、引用、物理与实机效果分别回读验收。
