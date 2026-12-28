@@ -31,6 +31,7 @@ nav:
       - 船体写字: docs/船体写字与涂装.md
       - 物理水线: docs/waterline-adjustment-guide.md
   - 操作与返工:
+      - 脚本调用与验收: docs/脚本调用与验收.md
       - Agent 执行规范: docs/Agent执行规范.md
       - 故障排查: docs/工程经验索引.md
       - 造船流程: docs/shipbuilding-workflow.md

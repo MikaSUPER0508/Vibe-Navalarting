@@ -94,3 +94,5 @@ python -X utf8 scripts/publish_na.py --candidate CANDIDATE.na --target TARGET.na
 ## 维护经验库
 
 只收录可复用的方法。写清适用条件、输入、操作、常见误差、修复和复验办法。把单舰名称、分支、实例号、实测值、证据路径及哈希保留在独立档案。区分离线验证、实机验证、推断与待测。
+
+执行前查[脚本参数与验收覆盖](references/project/docs/脚本调用与验收.md)。明确接点使用 scripts/check_contacts.py，未知父级变换先展开再验，不把通用搜索通过当作全量接点覆盖。
