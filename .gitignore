@@ -109,3 +109,7 @@ work/sites/navalart-regression/
 
 # 面向 LLM/Agent 的仓库索引（虽然也是 .txt，但必须入库）
 !llms.txt
+
+# 船体指南的源图及技能包快照
+!/docs/船体与锚洞指南/切面示意.svg
+!/NavalArt_Agent_Kit/navalart-native-shipwright/references/project/docs/船体与锚洞指南/切面示意.svg

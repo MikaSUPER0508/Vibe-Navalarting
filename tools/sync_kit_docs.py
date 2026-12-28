@@ -15,6 +15,7 @@
 CI 用 ``--check`` 拦截任何单边修改。
 
 用法：
+    python tools/sync_kit_docs.py --write --skill-dir PATH  # 仅导出工程指南
     python tools/sync_kit_docs.py --check   # 一致则 0，漂移则 1
     python tools/sync_kit_docs.py --write   # 按规则重生成快照
     python tools/sync_kit_docs.py --diff     # 打印差异，不写文件
@@ -32,7 +33,18 @@ KIT = Path("NavalArt_Agent_Kit") / "navalart-native-shipwright"
 SNAPSHOT_DIR = KIT / "references" / "project"
 
 #: (根目录权威文件, 技能包快照相对路径)
+GUIDES = (
+    "docs/USD-HD.md",
+    "docs/工程经验索引.md",
+    "docs/船体写字与涂装.md",
+    "docs/waterline-adjustment-guide.md",
+    "docs/船体与锚洞指南/指南.md",
+    "docs/船体与锚洞指南/切面示意.svg",
+    "docs/船体与锚洞指南/验收模板.md",
+)
 PAIRS = (
+    ("AGENTS.md", SNAPSHOT_DIR / "AGENTS.md"),
+    *((name, SNAPSHOT_DIR / name) for name in GUIDES),
     ("Navalart_Project_Notes.md", SNAPSHOT_DIR / "Navalart_Project_Notes.md"),
     ("Navalart_Building_Handbook.md", SNAPSHOT_DIR / "Navalart_Building_Handbook.md"),
     ("Navalart_Livery_Study.md", SNAPSHOT_DIR / "Navalart_Livery_Study.md"),
@@ -52,7 +64,7 @@ def flatten_links(text: str) -> str:
 
     def replace(match: re.Match) -> str:
         label, target = match.group(1), match.group(2)
-        if target.startswith(_KEEP_PREFIXES):
+        if target.startswith(_KEEP_PREFIXES) or target in {"切面示意.svg", "船体与锚洞指南/切面示意.svg"}:
             return match.group(0)
         suffix = Path(target.split("#")[0]).suffix.lower()
         if suffix in _KEEP_SUFFIXES:
@@ -75,9 +87,9 @@ def _render(root_path: Path) -> tuple[bytes, str]:
     return (BOM + payload if has_bom else payload), rendered
 
 
-def check() -> int:
+def check(pairs=PAIRS) -> int:
     failures = 0
-    for source, snapshot in PAIRS:
+    for source, snapshot in pairs:
         src, dst = ROOT / source, ROOT / snapshot
         if not src.is_file():
             print(f"MISSING-SOURCE {source}")
@@ -96,8 +108,8 @@ def check() -> int:
     return 0 if failures == 0 else 1
 
 
-def write() -> int:
-    for source, snapshot in PAIRS:
+def write(pairs=PAIRS) -> int:
+    for source, snapshot in pairs:
         src, dst = ROOT / source, ROOT / snapshot
         if not src.is_file():
             print(f"MISSING-SOURCE {source}")
@@ -109,11 +121,12 @@ def write() -> int:
     return 0
 
 
-def show_diff() -> int:
+def show_diff(pairs=PAIRS) -> int:
     drifted = 0
-    for source, snapshot in PAIRS:
+    for source, snapshot in pairs:
         src, dst = ROOT / source, ROOT / snapshot
         if not src.is_file() or not dst.is_file():
+            drifted += 1
             print(f"MISSING pair for {source}")
             continue
         expected, _ = _render(src)
@@ -141,13 +154,19 @@ def main(argv=None) -> int:
     group.add_argument("--check", action="store_true", help="只检查，漂移则退出码 1")
     group.add_argument("--write", action="store_true", help="按规则重生成技能包快照")
     group.add_argument("--diff", action="store_true", help="打印 unified diff")
+    parser.add_argument("--skill-dir", type=Path, help="仅同步独立技能的工程指南到 references/project/docs")
     args = parser.parse_args(argv)
+    pairs = PAIRS
+    if args.skill_dir:
+        if not (args.skill_dir / "SKILL.md").is_file():
+            parser.error("缺少 SKILL.md")
+        pairs = tuple((name, args.skill_dir.resolve() / "references/project" / name) for name in GUIDES)
     if args.check:
-        return check()
+        return check(pairs)
     if args.write:
-        return write()
-    return show_diff()
-
+        return write(pairs)
+    return show_diff(pairs)
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main())

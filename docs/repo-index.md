@@ -1,6 +1,6 @@
 # 仓库目录索引：活跃区 vs 历史归档
 
-根目录下有 200 多个施工子目录，新接手的 Agent 容易分不清主次。本索引把
+接手造舰先查[工程经验索引](工程经验索引.md)，单舰底稿和阶段记录优先在 `work/` 下定位。本索引把
 「日常开发要动的地方」和「历史归档只查不用通读的地方」分开。
 
 > 规模数字随施工推进变化，仅作量级参考。以 `git ls-files` 为准。
@@ -25,8 +25,8 @@
 
 | 位置 | 说明 |
 |---|---|
-| `work/schlieffen_v53/` | 施里芬当前迭代工作目录：构建脚本、审计脚本、STATE.md、候选 `.na`（存档本地留存，不入库） |
-| `work/ship_docs/` | 单舰指导与历史交接文档（希尔德布兰德评估、施里芬构造指导/V33 指令书、圣文森特继续工作记录；通用经验已提炼至根目录手册） |
+| `work/<ship>_v<major>/` | 当前迭代工作目录：构建脚本、审计脚本、STATE.md、候选 `.na`（存档本地留存，不入库） |
+| `work/ship_docs/` | 单舰指导与历史交接文档 |
 
 ## 历史归档（只查，不通读）
 
@@ -42,8 +42,8 @@
 检索，例如：
 
 ```powershell
-git ls-files work/ | Select-String "schlieffen_v42"
-git grep -l "701" -- work/petro_v14_full_audit_20261121
+git ls-files work/ | Select-String "/STATE[.]md$"
+git grep -l "701" -- "work/*/STATE.md"
 ```
 
 ## 不进 git 的内容

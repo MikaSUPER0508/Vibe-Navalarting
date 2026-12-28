@@ -1,16 +1,15 @@
 # 迭代指南：同舰多版本如何接续
 
-仓库里沉淀了大量同舰迭代版本（如 `schlieffen` 46 版、`petro` 26 版、`alaska` 9 版），
-这是最有价值的资产，也是最容易让接手的 Agent 迷路的地方。**每一版都必须能被接续。**
+接手时先核对用户指定的底稿和哈希，再查版本链。下面命令中的 `ship` 和版本号为占位示例，运行前替换为实际标识。
 
 ## 先看清楚版本链
 
 ```powershell
 navalart history                 # 列出所有船及其版本链（JSON）
-navalart history --ship schlieffen   # 只看一条船
+navalart history --ship ship   # 只看一条船
 navalart history --check             # 完整性：命名错误判失败；重名/缺 STATE.md 记警告
-navalart version-diff schlieffen --markdown diff.md   # 相邻两版差异摘要
-navalart version-diff schlieffen --from schlieffen_v52 --to schlieffen_v53 --saves
+navalart version-diff ship --markdown diff.md   # 相邻两版差异摘要
+navalart version-diff ship --from ship_v52 --to ship_v53 --saves
 ```
 
 输出包含每版的目录、主/次版本号、后缀、是否有 `STATE.md` 及标题。最新版在
@@ -20,11 +19,11 @@ navalart version-diff schlieffen --from schlieffen_v52 --to schlieffen_v53 --sav
 
 ```powershell
 # 1. 找到最新版
-navalart history --ship alaska
+navalart history --ship ship
 
 # 2. 创建下一版目录（把上一版脚本复制过去，避免重写）
-navalart new-case alaska 40 --note "补细节，件数上限 3500" `
-  --base "work/alaska_v39" --from "work/alaska_v39"
+navalart new-case ship 40 --note "补细节，件数上限 3500" `
+  --base "work/ship_v39" --from "work/ship_v39"
 
 # 3. 读新目录的 STATE.md，同时读上一版 STATE.md 的「续做」与「验收」
 ```
@@ -44,10 +43,10 @@ navalart new-case alaska 40 --note "补细节，件数上限 3500" `
 
 | 形态 | 例 | 含义 |
 |---|---|---|
-| `<ship>_v<major>` | `alaska_v40` | 主版本 |
-| `<ship>_v<major>_<minor>` | `los_angeles_v6_4` | 版内迭代（小数版本） |
-| `<ship>_v<major>_<desc>` | `petro_v11_refine_20261121` | 带说明/日期后缀 |
-| `work/<ship>_v<major>` | `work/schlieffen_v53/` | 当前进行中的迭代（同样统一放在 `work/`） |
+| `<ship>_v<major>` | `ship_v40` | 主版本 |
+| `<ship>_v<major>_<minor>` | `ship_v6_4` | 版内迭代（小数版本） |
+| `<ship>_v<major>_<desc>` | `ship_v11_refine_20261121` | 带说明/日期后缀 |
+| `work/<ship>_v<major>` | `work/<ship>_v<major>/` | 当前进行中的迭代（同样统一放在 `work/`） |
 
 `work/` 下的旧目录是历史归档（见 `docs/repo-index.md`），**只查不通读**；新版本不要覆盖旧目录。
 
@@ -64,7 +63,7 @@ navalart new-case alaska 40 --note "补细节，件数上限 3500" `
 ```
 
 `STATE.md` 是给下一版 Agent 的交接单：把「我做了什么、下一步做什么、什么还没实测」
-写清楚。已经存在带 `STATE.md` 的历史版本（如 `work/alaska_v39/STATE.md`）可直接参考。
+写清楚。已经存在带 `STATE.md` 的历史版本（如 `work/ship_v39/STATE.md`）可直接参考。
 
 ## 为什么必须这么做
 

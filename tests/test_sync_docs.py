@@ -60,3 +60,47 @@ def test_snapshot_reconstruction_is_exact_and_idempotent():
         # 再变换一次不产生变化
         rendered = rebuilt.decode("utf-8-sig")
         assert tool.flatten_links(rendered) == rendered, source
+
+
+def test_standalone_guides(tmp_path):
+    tool = _load_tool()
+    entry = tmp_path / "SKILL.md"
+    entry.write_text("keep", encoding="utf-8")
+    args = ["--skill-dir", str(tmp_path)]
+    assert tool.main(["--write", *args]) == 0
+    assert entry.read_text(encoding="utf-8") == "keep"
+    assert tool.main(["--check", *args]) == 0
+    root = tmp_path / "references/project"
+    for name in tool.GUIDES:
+        page = root / name
+        assert page.read_bytes() == (ROOT / name).read_bytes()
+        if page.suffix == ".md":
+            for _, link in tool._LINK.findall(page.read_text(encoding="utf-8")):
+                if not link.startswith(tool._KEEP_PREFIXES):
+                    assert (page.parent / link.split("#")[0]).is_file()
+    (root / tool.GUIDES[0]).unlink()
+    assert tool.main(["--diff", *args]) == 1
+
+
+def test_skill_guides_are_self_contained():
+    tool = _load_tool()
+    kit = (ROOT / tool.KIT).resolve()
+    pending = [kit / "SKILL.md"]
+    seen = set()
+    while pending:
+        page = pending.pop()
+        if page in seen:
+            continue
+        seen.add(page)
+        for _, link in tool._LINK.findall(page.read_text(encoding="utf-8-sig")):
+            if link.startswith(tool._KEEP_PREFIXES):
+                continue
+            target = (page.parent / link.split("#")[0]).resolve()
+            assert kit in target.parents and target.is_file(), (page, link)
+            if target.suffix == ".md":
+                assert target.name not in {
+                    "project-history.md", "version-evidence.md", "Navalart_Project_Notes.md"
+                }, (page, link)
+                pending.append(target)
+    assert all(kit / "references/project" / name in seen
+               for name in tool.GUIDES if name.endswith(".md"))
