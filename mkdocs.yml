@@ -1,0 +1,36 @@
+site_name: NavalArt 建造指南
+site_description: 船体、锚洞、涂装与原生结构建造操作手册
+site_url: https://mikasuper0508.github.io/Vibe-Navalarting/
+repo_url: https://github.com/MikaSUPER0508/Vibe-Navalarting
+docs_dir: site_docs
+theme:
+  name: material
+  language: zh
+  palette:
+    primary: teal
+    accent: amber
+  features:
+    - navigation.tabs
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+plugins:
+  - search:
+      lang: zh
+nav:
+  - 首页: index.md
+  - 船体与结构:
+      - 建模手册: Navalart_Building_Handbook.md
+      - 分站与锚洞: docs/船体与锚洞指南/指南.md
+      - 验收模板: docs/船体与锚洞指南/验收模板.md
+      - USD 与 HD: docs/USD-HD.md
+  - 表面与物理:
+      - 曲面涂装: Navalart_Livery_Study.md
+      - 船体写字: docs/船体写字与涂装.md
+      - 物理水线: docs/waterline-adjustment-guide.md
+  - 操作与返工:
+      - 故障排查: docs/工程经验索引.md
+      - 造船流程: docs/shipbuilding-workflow.md
+      - 版本接续: docs/iteration-guide.md
+      - 存档格式: docs/na-format.md

@@ -1,5 +1,7 @@
 # Vibe-Navalarting
 
+**[在线查阅建造指南与操作手册](https://mikasuper0508.github.io/Vibe-Navalarting/)**
+
 [![CI](https://github.com/MikaSUPER0508/Vibe-Navalarting/actions/workflows/ci.yml/badge.svg)](https://github.com/MikaSUPER0508/Vibe-Navalarting/actions/workflows/ci.yml) · Python 3.11+ · [研究用途许可](LICENSE)
 
 **用 OBJ 或已有存档制作可在 NavalArt 中继续编辑的船体、上层结构和组合件。** 仓库提供图解、建造手册和 Python 工具，帮助你从切站放样开始，一直检查到最终存档里的每条接缝。
