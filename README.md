@@ -114,3 +114,7 @@ python -m pytest -q tests NavalArt_Agent_Kit/navalart-native-shipwright/scripts
 仓库收录操作指南、源代码、零件索引和[最小样本](samples)。成品存档、预览图和交付压缩包默认保留在本地。
 
 文档、脚本和数据仅供个人学习、研究与 NavalArt 建模参考。游戏本体资源不得再分发。详见[研究用途许可](LICENSE)。
+
+## 独立技能运行包
+
+从 [GitHub Releases](https://github.com/MikaSUPER0508/Vibe-Navalarting/releases) 下载独立压缩包，解压后阅读 START_HERE.md。包含技能、CLI、原版零件数据集、样本和验收工具。[本地启动说明](docs/独立技能包启动.md)。
