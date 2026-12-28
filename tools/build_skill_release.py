@@ -1,0 +1,42 @@
+"""Build a portable runtime from committed files only."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import zipfile
+from datetime import datetime, timezone
+
+ROOT=Path(__file__).resolve().parents[1]
+PREFIXES=("navalart/", "NavalArt_Agent_Kit/navalart-native-shipwright/",
+          "docs/", "samples/", "examples/", "tests/")
+FILES={"pyproject.toml","LICENSE","README.md","AGENTS.md",
+       "Navalart_Building_Handbook.md","Navalart_Livery_Study.md",
+       "Navalart_Stock_Construction_Parts.csv","Navalart_Project_Notes.md",
+       "tools/sync_kit_docs.py","tools/build_skill_release.py"}
+def build(out, ref="HEAD"):
+    commit=subprocess.check_output(["git","rev-parse",ref],cwd=ROOT,text=True).strip()
+    names=subprocess.check_output(["git","ls-tree","-r","--name-only",commit],cwd=ROOT,text=True,encoding="utf8").splitlines()
+    selected=[n for n in names if n in FILES or n.startswith(PREFIXES)]
+    payload={}
+    for n in selected:
+        payload[n]=subprocess.check_output(["git","show",commit+":"+n],cwd=ROOT)
+    payload["START_HERE.md"]=payload["docs/独立技能包启动.md"]
+    payload["RELEASE_INFO.json"]=json.dumps(dict(source_commit=commit,
+        built_utc=datetime.now(timezone.utc).isoformat(),
+        dataset_rows=len(payload["Navalart_Stock_Construction_Parts.csv"].decode("utf-8-sig").splitlines())-1),
+        ensure_ascii=False,indent=2).encode()
+    manifest={n:hashlib.sha256(b).hexdigest() for n,b in sorted(payload.items())}
+    payload["MANIFEST.sha256.json"]=json.dumps(manifest,ensure_ascii=False,indent=2).encode()
+    out=Path(out);out.parent.mkdir(parents=True,exist_ok=True)
+    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
+        for n,b in sorted(payload.items()):
+            z.writestr("navalart-local/"+n,b)
+    return dict(file=str(out),sha256=hashlib.sha256(out.read_bytes()).hexdigest(),commit=commit,files=len(payload))
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("out")
+    p.add_argument("--ref",default="HEAD")
+    a=p.parse_args()
+    print(json.dumps(build(a.out,a.ref),ensure_ascii=False))
