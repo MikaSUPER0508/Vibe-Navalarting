@@ -22,8 +22,8 @@ def query(root, text="", category=None, component=None, part_id=None, limit=20):
             icon=str(root/icon) if icon else None,flags=r.get("flags")))
     return dict(passed=bool(selected),total=len(records),matched=len(selected),
         returned=min(limit,len(selected)),items=selected[:limit],
-        geometry_payload_included=False,
-        note="Model metadata and resource references only; bounds may be raw mesh-local. Verify actual world mesh before placement.")
+        geometry_payload_included=(root/"geometry/geometry-index.json").is_file(),
+        note="Catalog bounds may be raw mesh-local. If geometry is present, use parts_geometry.py and its index for actual supported meshes and transforms.")
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
