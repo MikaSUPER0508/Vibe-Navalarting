@@ -108,3 +108,5 @@ python -X utf8 scripts/publish_na.py --candidate CANDIDATE.na --target TARGET.na
 [桅杆](references/project/docs/桅杆制作与验收.md)先定主轴与层级平台，后装梯道和索具。[烟囱与帽体](references/project/docs/烟囱与烟囱帽.md)保留烟道和原功能组件。[炮塔贴片](references/project/docs/炮塔贴片涂装.md)先确认回转、俯仰变换和绑定，小样实机验证后扩展，不能以静态贴合替代运动验收。
 
 全量装饰与功能零件小包按[模型索引调用](references/project/docs/零件模型索引调用.md)查询，先核图标、组件及当前版本。模型引用不等于已带顶点，原始包围盒不可直接用作实际尺寸。
+
+v0.3.0 几何包使用 scripts/parts_geometry.py 离线加载实际静态网格和存档世界变换。数据位于 datasets/NavalArt_Vanilla_Parts/geometry。动态形体、未导出的碰撞体和运动状态必须按覆盖清单另验。

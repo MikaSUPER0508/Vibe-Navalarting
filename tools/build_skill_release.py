@@ -13,8 +13,8 @@ PREFIXES=("navalart/", "NavalArt_Agent_Kit/navalart-native-shipwright/",
 FILES={"pyproject.toml","LICENSE","README.md","AGENTS.md",
        "Navalart_Building_Handbook.md","Navalart_Livery_Study.md",
        "Navalart_Stock_Construction_Parts.csv","Navalart_Project_Notes.md",
-       "tools/sync_kit_docs.py","tools/build_skill_release.py"}
-def build(out, ref="HEAD", dataset_zip=None):
+       "tools/sync_kit_docs.py","tools/build_skill_release.py","tools/export_parts_geometry.py"}
+def build(out, ref="HEAD", dataset_zip=None, geometry_dir=None):
     commit=subprocess.check_output(["git","rev-parse",ref],cwd=ROOT,text=True).strip()
     names=subprocess.check_output(["git","ls-tree","-r","--name-only",commit],cwd=ROOT,text=True,encoding="utf8").splitlines()
     selected=[n for n in names if n in FILES or n.startswith(PREFIXES)]
@@ -29,6 +29,10 @@ def build(out, ref="HEAD", dataset_zip=None):
                     raise ValueError("unexpected dataset path")
                 if not info.is_dir():
                     payload["datasets/"+info.filename]=dataset.read(info)
+    if geometry_dir:
+        for path in Path(geometry_dir).rglob("*"):
+            if path.is_file():
+                payload["datasets/NavalArt_Vanilla_Parts/geometry/"+path.relative_to(geometry_dir).as_posix()]=path.read_bytes()
     payload["START_HERE.md"]=payload["docs/独立技能包启动.md"]
     payload["RELEASE_INFO.json"]=json.dumps(dict(source_commit=commit,
         built_utc=datetime.now(timezone.utc).isoformat(),
@@ -47,5 +51,6 @@ if __name__=="__main__":
     p.add_argument("out")
     p.add_argument("--ref",default="HEAD")
     p.add_argument("--dataset-zip",type=Path)
+    p.add_argument("--geometry-dir",type=Path)
     a=p.parse_args()
-    print(json.dumps(build(a.out,a.ref,a.dataset_zip),ensure_ascii=False))
+    print(json.dumps(build(a.out,a.ref,a.dataset_zip,a.geometry_dir),ensure_ascii=False))
