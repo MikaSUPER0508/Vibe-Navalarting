@@ -98,3 +98,5 @@ python -X utf8 scripts/publish_na.py --candidate CANDIDATE.na --target TARGET.na
 执行前查[脚本参数与验收覆盖](references/project/docs/脚本调用与验收.md)。明确接点使用 scripts/check_contacts.py，未知父级变换先展开再验，不把通用搜索通过当作全量接点覆盖。
 
 装甲盒、分层防护及薄板改造按[装甲盒构造与验收](references/project/docs/装甲盒构造与验收.md)执行。分别记录几何厚度与游戏装甲值，锁定外表面，逐站查内腔、封板和设备净空，重算质量、HP 与排水。
+
+装甲盒几何验收运行 scripts/check_armor.py SAVE MANIFEST --out REPORT。清单明确截面孔环、定向厚度和球形净空探针；法向与包络覆盖由构造脚本提供。报告中的采样通过不能证明未采样区域。
