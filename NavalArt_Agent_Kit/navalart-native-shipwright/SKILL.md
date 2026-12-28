@@ -106,3 +106,5 @@ python -X utf8 scripts/publish_na.py --candidate CANDIDATE.na --target TARGET.na
 独立吊机、支承、平台栏杆与整组装配读[吊机装配](references/project/docs/独立吊机与结构装配.md)。翼形徽章及浅浮雕读[浮雕制作](references/project/docs/浮雕与徽章制作.md)。先确认成员、安装基准和壳面白名单，几何、引用、物理与实机效果分别回读验收。
 
 [桅杆](references/project/docs/桅杆制作与验收.md)先定主轴与层级平台，后装梯道和索具。[烟囱与帽体](references/project/docs/烟囱与烟囱帽.md)保留烟道和原功能组件。[炮塔贴片](references/project/docs/炮塔贴片涂装.md)先确认回转、俯仰变换和绑定，小样实机验证后扩展，不能以静态贴合替代运动验收。
+
+全量装饰与功能零件小包按[模型索引调用](references/project/docs/零件模型索引调用.md)查询，先核图标、组件及当前版本。模型引用不等于已带顶点，原始包围盒不可直接用作实际尺寸。

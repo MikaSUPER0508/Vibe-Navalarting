@@ -34,6 +34,7 @@ SNAPSHOT_DIR = KIT / "references" / "project"
 
 #: (根目录权威文件, 技能包快照相对路径)
 GUIDES = (
+    "docs/零件模型索引调用.md",
     "docs/桅杆制作与验收.md",
     "docs/炮塔贴片涂装.md",
     "docs/烟囱与烟囱帽.md",

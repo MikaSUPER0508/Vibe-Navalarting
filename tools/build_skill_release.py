@@ -14,13 +14,21 @@ FILES={"pyproject.toml","LICENSE","README.md","AGENTS.md",
        "Navalart_Building_Handbook.md","Navalart_Livery_Study.md",
        "Navalart_Stock_Construction_Parts.csv","Navalart_Project_Notes.md",
        "tools/sync_kit_docs.py","tools/build_skill_release.py"}
-def build(out, ref="HEAD"):
+def build(out, ref="HEAD", dataset_zip=None):
     commit=subprocess.check_output(["git","rev-parse",ref],cwd=ROOT,text=True).strip()
     names=subprocess.check_output(["git","ls-tree","-r","--name-only",commit],cwd=ROOT,text=True,encoding="utf8").splitlines()
     selected=[n for n in names if n in FILES or n.startswith(PREFIXES)]
     payload={}
     for n in selected:
         payload[n]=subprocess.check_output(["git","show",commit+":"+n],cwd=ROOT)
+    if dataset_zip:
+        with zipfile.ZipFile(dataset_zip) as dataset:
+            for info in dataset.infolist():
+                path=Path(info.filename)
+                if path.is_absolute() or ".." in path.parts or not info.filename.startswith("NavalArt_Vanilla_Parts/"):
+                    raise ValueError("unexpected dataset path")
+                if not info.is_dir():
+                    payload["datasets/"+info.filename]=dataset.read(info)
     payload["START_HERE.md"]=payload["docs/独立技能包启动.md"]
     payload["RELEASE_INFO.json"]=json.dumps(dict(source_commit=commit,
         built_utc=datetime.now(timezone.utc).isoformat(),
@@ -38,5 +46,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("out")
     p.add_argument("--ref",default="HEAD")
+    p.add_argument("--dataset-zip",type=Path)
     a=p.parse_args()
-    print(json.dumps(build(a.out,a.ref),ensure_ascii=False))
+    print(json.dumps(build(a.out,a.ref,a.dataset_zip),ensure_ascii=False))
