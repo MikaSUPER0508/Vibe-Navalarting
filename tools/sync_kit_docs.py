@@ -34,6 +34,7 @@ SNAPSHOT_DIR = KIT / "references" / "project"
 
 #: (根目录权威文件, 技能包快照相对路径)
 GUIDES = (
+    "docs/Agent执行规范.md",
     "docs/甲板与勾边.md",
     "docs/USD-HD.md",
     "docs/工程经验索引.md",

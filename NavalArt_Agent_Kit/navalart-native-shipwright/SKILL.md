@@ -9,6 +9,8 @@ description: "Build, repair, simplify and verify native NavalArt .na/.napart mod
 
 先读[操作约定](references/project/AGENTS.md)，再按[操作索引](references/project-handoff.md)选择建模、涂装和验收方法。
 
+执行时先按[Agent 执行规范](references/project/docs/Agent执行规范.md)建立输入契约，按检查条件和失败处理逐步推进，保存可复算报告。
+
 ## 先确认实际输入
 
 甲板铺面、拱度、勾边或围板收口前，读[甲板与勾边](references/project/docs/甲板与勾边.md)。先分清承重顶面、舷缘和底脚，沿共用折线接合。梯口、锚区和炮座逐层检查净空，低角度核对侧封与支承。按最终实际网格分别验接缝、面内贴合和两舷配对。
