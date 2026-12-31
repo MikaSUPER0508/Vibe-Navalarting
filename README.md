@@ -8,7 +8,7 @@
 
 [建造手册](Navalart_Building_Handbook.md)　·　[运行示例](#快速开始)　·　[排查问题](docs/工程经验索引.md)　·　[Agent 接入](#agent-接入)
 
-> **作者寄语**　有些人不愿意接受 AI，那是人的问题
+> **作者寄语**　we lead
 
 ## 按任务找方法
 
